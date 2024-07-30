@@ -1,4 +1,4 @@
-/* rpmalloc.h  -  Memory allocator  -  Public Domain  -  2016 Mattias Jansson
+/* rp_malloc.h  -  Memory allocator  -  Public Domain  -  2016 Mattias Jansson
  *
  * This library provides a cross-platform lock free thread caching malloc implementation in C11.
  * The latest source code is always available at
@@ -18,54 +18,54 @@ extern "C" {
 #endif
 
 #if defined(__clang__) || defined(__GNUC__)
-# define RPMALLOC_EXPORT __attribute__((visibility("default")))
-# define RPMALLOC_ALLOCATOR
+# define RP_MALLOC_EXPORT __attribute__((visibility("default")))
+# define RP_MALLOC_ALLOCATOR
 # if (defined(__clang_major__) && (__clang_major__ < 4)) || (defined(__GNUC__) && defined(ENABLE_PRELOAD) && ENABLE_PRELOAD)
-# define RPMALLOC_ATTRIB_MALLOC
-# define RPMALLOC_ATTRIB_ALLOC_SIZE(size)
-# define RPMALLOC_ATTRIB_ALLOC_SIZE2(count, size)
+# define RP_MALLOC_ATTRIB_MALLOC
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE(size)
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE2(count, size)
 # else
-# define RPMALLOC_ATTRIB_MALLOC __attribute__((__malloc__))
-# define RPMALLOC_ATTRIB_ALLOC_SIZE(size) __attribute__((alloc_size(size)))
-# define RPMALLOC_ATTRIB_ALLOC_SIZE2(count, size)  __attribute__((alloc_size(count, size)))
+# define RP_MALLOC_ATTRIB_MALLOC __attribute__((__malloc__))
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE(size) __attribute__((alloc_size(size)))
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE2(count, size)  __attribute__((alloc_size(count, size)))
 # endif
-# define RPMALLOC_CDECL
+# define RP_MALLOC_CDECL
 #elif defined(_MSC_VER)
-# define RPMALLOC_EXPORT
-# define RPMALLOC_ALLOCATOR __declspec(allocator) __declspec(restrict)
-# define RPMALLOC_ATTRIB_MALLOC
-# define RPMALLOC_ATTRIB_ALLOC_SIZE(size)
-# define RPMALLOC_ATTRIB_ALLOC_SIZE2(count,size)
-# define RPMALLOC_CDECL __cdecl
+# define RP_MALLOC_EXPORT
+# define RP_MALLOC_ALLOCATOR __declspec(allocator) __declspec(restrict)
+# define RP_MALLOC_ATTRIB_MALLOC
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE(size)
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE2(count,size)
+# define RP_MALLOC_CDECL __cdecl
 #else
-# define RPMALLOC_EXPORT
-# define RPMALLOC_ALLOCATOR
-# define RPMALLOC_ATTRIB_MALLOC
-# define RPMALLOC_ATTRIB_ALLOC_SIZE(size)
-# define RPMALLOC_ATTRIB_ALLOC_SIZE2(count,size)
-# define RPMALLOC_CDECL
+# define RP_MALLOC_EXPORT
+# define RP_MALLOC_ALLOCATOR
+# define RP_MALLOC_ATTRIB_MALLOC
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE(size)
+# define RP_MALLOC_ATTRIB_ALLOC_SIZE2(count,size)
+# define RP_MALLOC_CDECL
 #endif
 
-//! Define RPMALLOC_CONFIGURABLE to enable configuring sizes. Will introduce
+//! Define RP_MALLOC_CONFIGURABLE to enable configuring sizes. Will introduce
 //  a very small overhead due to some size calculations not being compile time constants
-#ifndef RPMALLOC_CONFIGURABLE
-#define RPMALLOC_CONFIGURABLE 0
+#ifndef RP_MALLOC_CONFIGURABLE
+#define RP_MALLOC_CONFIGURABLE 0
 #endif
 
-//! Define RPMALLOC_FIRST_CLASS_HEAPS to enable heap based API (rpmalloc_heap_* functions).
+//! Define RP_MALLOC_FIRST_CLASS_HEAPS to enable heap based API (rp_malloc_heap_* functions).
 //  Will introduce a very small overhead to track fully allocated spans in heaps
-#ifndef RPMALLOC_FIRST_CLASS_HEAPS
-#define RPMALLOC_FIRST_CLASS_HEAPS 0
+#ifndef RP_MALLOC_FIRST_CLASS_HEAPS
+#define RP_MALLOC_FIRST_CLASS_HEAPS 0
 #endif
 
-//! Flag to rpaligned_realloc to not preserve content in reallocation
-#define RPMALLOC_NO_PRESERVE    1
-//! Flag to rpaligned_realloc to fail and return null pointer if grow cannot be done in-place,
+//! Flag to rp_aligned_realloc to not preserve content in reallocation
+#define RP_MALLOC_NO_PRESERVE    1
+//! Flag to rp_aligned_realloc to fail and return null pointer if grow cannot be done in-place,
 //  in which case the original pointer is still valid (just like a call to realloc which failes to allocate
 //  a new block).
-#define RPMALLOC_GROW_OR_FAIL   2
+#define RP_MALLOC_GROW_OR_FAIL   2
 
-typedef struct rpmalloc_global_statistics_t {
+typedef struct rp_malloc_global_statistics_t {
 	//! Current amount of virtual memory mapped, all of which might not have been committed (only if ENABLE_STATISTICS=1)
 	size_t mapped;
 	//! Peak amount of virtual memory mapped, all of which might not have been committed (only if ENABLE_STATISTICS=1)
@@ -80,9 +80,9 @@ typedef struct rpmalloc_global_statistics_t {
 	size_t mapped_total;
 	//! Total amount of memory unmapped since initialization  (only if ENABLE_STATISTICS=1)
 	size_t unmapped_total;
-} rpmalloc_global_statistics_t;
+} rp_malloc_global_statistics_t;
 
-typedef struct rpmalloc_thread_statistics_t {
+typedef struct rp_malloc_thread_statistics_t {
 	//! Current number of bytes available in thread size class caches for small and medium sizes (<32KiB)
 	size_t sizecache;
 	//! Current number of bytes available in thread span caches for small and medium sizes (<32KiB)
@@ -131,11 +131,11 @@ typedef struct rpmalloc_thread_statistics_t {
 		//! Number of raw memory map calls (not hitting the reserve spans but resulting in actual OS mmap calls)
 		size_t map_calls;
 	} size_use[128];
-} rpmalloc_thread_statistics_t;
+} rp_malloc_thread_statistics_t;
 
-typedef struct rpmalloc_config_t {
+typedef struct rp_malloc_config_t {
 	//! Map memory pages for the given number of bytes. The returned address MUST be
-	//  aligned to the rpmalloc span size, which will always be a power of two.
+	//  aligned to the rp_malloc span size, which will always be a power of two.
 	//  Optionally the function can store an alignment offset in the offset variable
 	//  in case it performs alignment and the returned pointer is offset from the
 	//  actual start of the memory region due to this alignment. The alignment offset
@@ -166,10 +166,10 @@ typedef struct rpmalloc_config_t {
 	int (*map_fail_callback)(size_t size);
 	//! Size of memory pages. The page size MUST be a power of two. All memory mapping
 	//  requests to memory_map will be made with size set to a multiple of the page size.
-	//  Used if RPMALLOC_CONFIGURABLE is defined to 1, otherwise system page size is used.
+	//  Used if RP_MALLOC_CONFIGURABLE is defined to 1, otherwise system page size is used.
 	size_t page_size;
 	//! Size of a span of memory blocks. MUST be a power of two, and in [4096,262144]
-	//  range (unless 0 - set to 0 to use the default span size). Used if RPMALLOC_CONFIGURABLE
+	//  range (unless 0 - set to 0 to use the default span size). Used if RP_MALLOC_CONFIGURABLE
 	//  is defined to 1.
 	size_t span_size;
 	//! Number of spans to map at each request to map new virtual memory blocks. This can
@@ -190,181 +190,181 @@ typedef struct rpmalloc_config_t {
 	//  supporting it to be able to distinguish among anonymous regions.
 	const char *page_name;
 	const char *huge_page_name;
-} rpmalloc_config_t;
+} rp_malloc_config_t;
 
 //! Initialize allocator with default configuration
-RPMALLOC_EXPORT int
-rpmalloc_initialize(void);
+RP_MALLOC_EXPORT int
+rp_malloc_initialize(void);
 
 //! Initialize allocator with given configuration
-RPMALLOC_EXPORT int
-rpmalloc_initialize_config(const rpmalloc_config_t* config);
+RP_MALLOC_EXPORT int
+rp_malloc_initialize_config(const rp_malloc_config_t* config);
 
 //! Get allocator configuration
-RPMALLOC_EXPORT const rpmalloc_config_t*
-rpmalloc_config(void);
+RP_MALLOC_EXPORT const rp_malloc_config_t*
+rp_malloc_config(void);
 
 //! Finalize allocator
-RPMALLOC_EXPORT void
-rpmalloc_finalize(void);
+RP_MALLOC_EXPORT void
+rp_malloc_finalize(void);
 
 //! Initialize allocator for calling thread
-RPMALLOC_EXPORT void
-rpmalloc_thread_initialize(void);
+RP_MALLOC_EXPORT void
+rp_malloc_thread_initialize(void);
 
 //! Finalize allocator for calling thread
-RPMALLOC_EXPORT void
-rpmalloc_thread_finalize(int release_caches);
+RP_MALLOC_EXPORT void
+rp_malloc_thread_finalize(int release_caches);
 
 //! Perform deferred deallocations pending for the calling thread heap
-RPMALLOC_EXPORT void
-rpmalloc_thread_collect(void);
+RP_MALLOC_EXPORT void
+rp_malloc_thread_collect(void);
 
 //! Query if allocator is initialized for calling thread
-RPMALLOC_EXPORT int
-rpmalloc_is_thread_initialized(void);
+RP_MALLOC_EXPORT int
+rp_malloc_is_thread_initialized(void);
 
 //! Get per-thread statistics
-RPMALLOC_EXPORT void
-rpmalloc_thread_statistics(rpmalloc_thread_statistics_t* stats);
+RP_MALLOC_EXPORT void
+rp_malloc_thread_statistics(rp_malloc_thread_statistics_t* stats);
 
 //! Get global statistics
-RPMALLOC_EXPORT void
-rpmalloc_global_statistics(rpmalloc_global_statistics_t* stats);
+RP_MALLOC_EXPORT void
+rp_malloc_global_statistics(rp_malloc_global_statistics_t* stats);
 
 //! Dump all statistics in human readable format to file (should be a FILE*)
-RPMALLOC_EXPORT void
-rpmalloc_dump_statistics(void* file);
+RP_MALLOC_EXPORT void
+rp_malloc_dump_statistics(void* file);
 
 //! Allocate a memory block of at least the given size
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc(size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(1);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc(size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(1);
 
 //! Free the given memory block
-RPMALLOC_EXPORT void
-rpfree(void* ptr);
+RP_MALLOC_EXPORT void
+rp_free(void* ptr);
 
 //! Allocate a memory block of at least the given size and zero initialize it
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpcalloc(size_t num, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE2(1, 2);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_calloc(size_t num, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE2(1, 2);
 
 //! Reallocate the given block to at least the given size
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rprealloc(void* ptr, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(2);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_realloc(void* ptr, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(2);
 
 //! Reallocate the given block to at least the given size and alignment,
-//  with optional control flags (see RPMALLOC_NO_PRESERVE).
+//  with optional control flags (see RP_MALLOC_NO_PRESERVE).
 //  Alignment must be a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB)
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpaligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize, unsigned int flags) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_aligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize, unsigned int flags) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(3);
 
 //! Allocate a memory block of at least the given size and alignment.
 //  Alignment must be a power of two and a multiple of sizeof(void*),
 //  and should ideally be less than memory page size. A caveat of rpmalloc
 //  internals is that this must also be strictly less than the span size (default 64KiB)
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpaligned_alloc(size_t alignment, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(2);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_aligned_alloc(size_t alignment, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(2);
 
 //! Allocate a memory block of at least the given size and alignment, and zero initialize it.
 //  Alignment must be a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB)
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpaligned_calloc(size_t alignment, size_t num, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_aligned_calloc(size_t alignment, size_t num, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
 
 //! Allocate a memory block of at least the given size and alignment.
 //  Alignment must be a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB)
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmemalign(size_t alignment, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(2);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_memalign(size_t alignment, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(2);
 
 //! Allocate a memory block of at least the given size and alignment.
 //  Alignment must be a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB)
-RPMALLOC_EXPORT int
-rpposix_memalign(void** memptr, size_t alignment, size_t size);
+RP_MALLOC_EXPORT int
+rp_posix_memalign(void** memptr, size_t alignment, size_t size);
 
 //! Query the usable size of the given memory block (from given pointer to the end of block)
-RPMALLOC_EXPORT size_t
-rpmalloc_usable_size(void* ptr);
+RP_MALLOC_EXPORT size_t
+rp_malloc_usable_size(void* ptr);
 
 //! Dummy empty function for forcing linker symbol inclusion
-RPMALLOC_EXPORT void
-rpmalloc_linker_reference(void);
+RP_MALLOC_EXPORT void
+rp_malloc_linker_reference(void);
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 
 //! Heap type
-typedef struct heap_t rpmalloc_heap_t;
+typedef struct heap_t rp_malloc_heap_t;
 
 //! Acquire a new heap. Will reuse existing released heaps or allocate memory for a new heap
 //  if none available. Heap API is implemented with the strict assumption that only one single
 //  thread will call heap functions for a given heap at any given time, no functions are thread safe.
-RPMALLOC_EXPORT rpmalloc_heap_t*
-rpmalloc_heap_acquire(void);
+RP_MALLOC_EXPORT rp_malloc_heap_t*
+rp_malloc_heap_acquire(void);
 
 //! Release a heap (does NOT free the memory allocated by the heap, use rpmalloc_heap_free_all before destroying the heap).
 //  Releasing a heap will enable it to be reused by other threads. Safe to pass a null pointer.
-RPMALLOC_EXPORT void
-rpmalloc_heap_release(rpmalloc_heap_t* heap);
+RP_MALLOC_EXPORT void
+rp_malloc_heap_release(rp_malloc_heap_t* heap);
 
 //! Allocate a memory block of at least the given size using the given heap.
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_alloc(rpmalloc_heap_t* heap, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(2);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_alloc(rp_malloc_heap_t* heap, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(2);
 
 //! Allocate a memory block of at least the given size using the given heap. The returned
 //  block will have the requested alignment. Alignment must be a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB).
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_alloc(rpmalloc_heap_t* heap, size_t alignment, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_alloc(rp_malloc_heap_t* heap, size_t alignment, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(3);
 
 //! Allocate a memory block of at least the given size using the given heap and zero initialize it.
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_calloc(rpmalloc_heap_t* heap, size_t num, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_calloc(rp_malloc_heap_t* heap, size_t num, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
 
 //! Allocate a memory block of at least the given size using the given heap and zero initialize it. The returned
 //  block will have the requested alignment. Alignment must either be zero, or a power of two and a multiple of sizeof(void*),
-//  and should ideally be less than memory page size. A caveat of rpmalloc
+//  and should ideally be less than memory page size. A caveat of rp_malloc
 //  internals is that this must also be strictly less than the span size (default 64KiB).
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_calloc(rpmalloc_heap_t* heap, size_t alignment, size_t num, size_t size) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_calloc(rp_malloc_heap_t* heap, size_t alignment, size_t num, size_t size) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE2(2, 3);
 
 //! Reallocate the given block to at least the given size. The memory block MUST be allocated
 //  by the same heap given to this function.
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_realloc(rpmalloc_heap_t* heap, void* ptr, size_t size, unsigned int flags) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(3);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_realloc(rp_malloc_heap_t* heap, void* ptr, size_t size, unsigned int flags) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(3);
 
 //! Reallocate the given block to at least the given size. The memory block MUST be allocated
 //  by the same heap given to this function. The returned block will have the requested alignment.
 //  Alignment must be either zero, or a power of two and a multiple of sizeof(void*), and should ideally be
-//  less than memory page size. A caveat of rpmalloc internals is that this must also be strictly less than
+//  less than memory page size. A caveat of rp_malloc internals is that this must also be strictly less than
 //  the span size (default 64KiB).
-RPMALLOC_EXPORT RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_realloc(rpmalloc_heap_t* heap, void* ptr, size_t alignment, size_t size, unsigned int flags) RPMALLOC_ATTRIB_MALLOC RPMALLOC_ATTRIB_ALLOC_SIZE(4);
+RP_MALLOC_EXPORT RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_realloc(rp_malloc_heap_t* heap, void* ptr, size_t alignment, size_t size, unsigned int flags) RP_MALLOC_ATTRIB_MALLOC RP_MALLOC_ATTRIB_ALLOC_SIZE(4);
 
 //! Free the given memory block from the given heap. The memory block MUST be allocated
 //  by the same heap given to this function.
-RPMALLOC_EXPORT void
-rpmalloc_heap_free(rpmalloc_heap_t* heap, void* ptr);
+RP_MALLOC_EXPORT void
+rp_malloc_heap_free(rp_malloc_heap_t* heap, void* ptr);
 
 //! Free all memory allocated by the heap
-RPMALLOC_EXPORT void
-rpmalloc_heap_free_all(rpmalloc_heap_t* heap);
+RP_MALLOC_EXPORT void
+rp_malloc_heap_free_all(rp_malloc_heap_t* heap);
 
 //! Set the given heap as the current heap for the calling thread. A heap MUST only be current heap
 //  for a single thread, a heap can never be shared between multiple threads. The previous
 //  current heap for the calling thread is released to be reused by other threads.
-RPMALLOC_EXPORT void
-rpmalloc_heap_thread_set_current(rpmalloc_heap_t* heap);
+RP_MALLOC_EXPORT void
+rp_malloc_heap_thread_set_current(rp_malloc_heap_t* heap);
 
 //! Returns which heap the given pointer is allocated on
-RPMALLOC_EXPORT rpmalloc_heap_t*
-rpmalloc_get_heap_for_ptr(void* ptr);
+RP_MALLOC_EXPORT rp_malloc_heap_t*
+rp_malloc_get_heap_for_ptr(void* ptr);
 
 #endif
 

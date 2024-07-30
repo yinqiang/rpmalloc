@@ -3,9 +3,9 @@
 #  define _CRT_SECURE_NO_WARNINGS
 #endif
 
-#include <rpmalloc.h>
+#include <rp_malloc.h>
 #ifdef _WIN32
-#include <rpnew.h>
+#include <rp_new.h>
 #endif
 #include <thread.h>
 #include <test.h>
@@ -22,8 +22,8 @@
 #pragma GCC diagnostic ignored "-Wmismatched-new-delete"
 #endif
 
-extern "C" void* RPMALLOC_CDECL pvalloc(size_t size);
-extern "C" void* RPMALLOC_CDECL valloc(size_t size);
+extern "C" void* RP_MALLOC_CDECL pvalloc(size_t size);
+extern "C" void* RP_MALLOC_CDECL valloc(size_t size);
 
 static size_t hardware_thread_count;
 
@@ -39,53 +39,53 @@ test_fail(const char* reason) {
 struct test_struct {
 	uint8_t *buf;
 	test_struct() {
-		buf = static_cast<uint8_t*>(rpmalloc(128));
-		if (rpmalloc_usable_size(buf) != 128) {
+		buf = static_cast<uint8_t*>(rp_malloc(128));
+		if (rp_malloc_usable_size(buf) != 128) {
 			this->~test_struct();
 			fprintf(stderr, "FAIL: usable invalid test_struct buf size");
 			throw std::bad_alloc();
 		}
 	}
 	~test_struct() {
-		rpfree(buf);
+		rp_free(buf);
 	}
 };
 
 static int
 test_alloc(void) {
-	const rpmalloc_config_t* config = rpmalloc_config();
+	const rp_malloc_config_t* config = rp_malloc_config();
 
 	void* p = malloc(371);
 	if (!p)
 		return test_fail("malloc failed");
-	if ((rpmalloc_usable_size(p) < 371) || (rpmalloc_usable_size(p) > (371 + 16)))
+	if ((rp_malloc_usable_size(p) < 371) || (rp_malloc_usable_size(p) > (371 + 16)))
 		return test_fail("usable size invalid (1)");
-	rpfree(p);
+	rp_free(p);
 
 	p = new int;
 	if (!p)
 		return test_fail("new failed");
-	if (rpmalloc_usable_size(p) != 16)
+	if (rp_malloc_usable_size(p) != 16)
 		return test_fail("usable size invalid (2)");
 	delete static_cast<int*>(p);
 
 	p = new int[16];
 	if (!p)
 		return test_fail("new[] failed");
-	if (rpmalloc_usable_size(p) != 16*sizeof(int))
+	if (rp_malloc_usable_size(p) != 16*sizeof(int))
 		return test_fail("usable size invalid (3)");
 	delete[] static_cast<int*>(p);
 
 	p = new int[32];
 	if (!p)
 		return test_fail("new[] failed");
-	if (rpmalloc_usable_size(p) != 32*sizeof(int))
+	if (rp_malloc_usable_size(p) != 32*sizeof(int))
 		return test_fail("usable size invalid (4)");
 	delete[] static_cast<int*>(p);
 	p = new unsigned char[sizeof(test_struct)];
 	if (!p)
 		return test_fail("new[] failed");
-	if (rpmalloc_usable_size(p) != 16)
+	if (rp_malloc_usable_size(p) != 16)
 		return test_fail("usable size invalid (5)");
 	test_struct *ts = new (p) test_struct();
 	ts->~test_struct();
@@ -107,7 +107,7 @@ test_alloc(void) {
 		fprintf(stderr, "FAIL: pvalloc did not align size to page size (%" PRIu64 ")\n", static_cast<uint64_t>(rpmalloc_usable_size(p)));
 		return -1;
 	}
-	rpfree(p);
+	rp_free(p);
 
 	printf("Allocation tests passed\n");
 	return 0;
@@ -115,7 +115,7 @@ test_alloc(void) {
 
 static int
 test_free(void) {
-	free(rpmalloc(371));
+	free(rp_malloc(371));
 	free(new int);
 	free(new int[16]);
 	free(pvalloc(1275));

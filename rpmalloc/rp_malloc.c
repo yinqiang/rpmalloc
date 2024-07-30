@@ -1,4 +1,4 @@
-/* rpmalloc.c  -  Memory allocator  -  Public Domain  -  2016-2020 Mattias Jansson
+/* rp_malloc.c  -  Memory allocator  -  Public Domain  -  2016-2020 Mattias Jansson
  *
  * This library provides a cross-platform lock free thread caching malloc implementation in C11.
  * The latest source code is always available at
@@ -9,7 +9,7 @@
  *
  */
 
-#include "rpmalloc.h"
+#include "rp_malloc.h"
 
 ////////////
 ///
@@ -38,9 +38,9 @@
 #if defined(__GNUC__) || defined(__clang__)
 
 #if __has_builtin(__builtin_memcpy_inline)
-#define _rpmalloc_memcpy_const(x, y, s) __builtin_memcpy_inline(x, y, s)
+#define _rp_malloc_memcpy_const(x, y, s) __builtin_memcpy_inline(x, y, s)
 #else
-#define _rpmalloc_memcpy_const(x, y, s)											\
+#define _rp_malloc_memcpy_const(x, y, s)											\
 	do {														\
 		_Static_assert(__builtin_choose_expr(__builtin_constant_p(s), 1, 0), "len must be a constant integer");	\
 		memcpy(x, y, s);											\
@@ -48,31 +48,31 @@
 #endif
 
 #if __has_builtin(__builtin_memset_inline)
-#define _rpmalloc_memset_const(x, y, s) __builtin_memset_inline(x, y, s)
+#define _rp_malloc_memset_const(x, y, s) __builtin_memset_inline(x, y, s)
 #else
-#define _rpmalloc_memset_const(x, y, s)											\
+#define _rp_malloc_memset_const(x, y, s)											\
 	do {														\
 		_Static_assert(__builtin_choose_expr(__builtin_constant_p(s), 1, 0), "len must be a constant integer");	\
 		memset(x, y, s);											\
 	} while (0)
 #endif
 #else
-#define _rpmalloc_memcpy_const(x, y, s) memcpy(x, y, s)
-#define _rpmalloc_memset_const(x, y, s) memset(x, y, s)
+#define _rp_malloc_memcpy_const(x, y, s) memcpy(x, y, s)
+#define _rp_malloc_memset_const(x, y, s) memset(x, y, s)
 #endif
 
 #if __has_builtin(__builtin_assume)
-#define rpmalloc_assume(cond) __builtin_assume(cond)
+#define rp_malloc_assume(cond) __builtin_assume(cond)
 #elif defined(__GNUC__)
-#define rpmalloc_assume(cond) 												\
+#define rp_malloc_assume(cond) 												\
 	do {														\
 		if (!__builtin_expect(cond, 0))										\
 			__builtin_unreachable();									\
 	} while (0)
 #elif defined(_MSC_VER)
-#define rpmalloc_assume(cond) __assume(cond)
+#define rp_malloc_assume(cond) __assume(cond)
 #else
-#define rpmalloc_assume(cond) 0
+#define rp_malloc_assume(cond) 0
 #endif
 
 #ifndef HEAP_ARRAY_SIZE
@@ -236,21 +236,21 @@ extern int madvise(caddr_t, size_t, int);
 #    define _DEBUG
 #  endif
 #  include <assert.h>
-#define RPMALLOC_TOSTRING_M(x) #x
-#define RPMALLOC_TOSTRING(x) RPMALLOC_TOSTRING_M(x)
-#define rpmalloc_assert(truth, message)                                                                      \
+#define RP_MALLOC_TOSTRING_M(x) #x
+#define RP_MALLOC_TOSTRING(x) RP_MALLOC_TOSTRING_M(x)
+#define rp_malloc_assert(truth, message)                                                                      \
 	do {                                                                                                     \
 		if (!(truth)) {                                                                                      \
 			if (_memory_config.error_callback) {                                                             \
 				_memory_config.error_callback(                                                               \
-				    message " (" RPMALLOC_TOSTRING(truth) ") at " __FILE__ ":" RPMALLOC_TOSTRING(__LINE__)); \
+				    message " (" RP_MALLOC_TOSTRING(truth) ") at " __FILE__ ":" RP_MALLOC_TOSTRING(__LINE__)); \
 			} else {                                                                                         \
 				assert((truth) && message);                                                                  \
 			}                                                                                                \
 		}                                                                                                    \
 	} while (0)
 #else
-#  define rpmalloc_assert(truth, message) do {} while(0)
+#  define rp_malloc_assert(truth, message) do {} while(0)
 #endif
 #if ENABLE_STATISTICS
 #  include <stdio.h>
@@ -321,31 +321,31 @@ static FORCEINLINE int     atomic_cas_ptr(atomicptr_t* dst, void* val, void* ref
 //////
 
 #if ENABLE_STATISTICS
-#  define _rpmalloc_stat_inc(counter) atomic_incr32(counter)
-#  define _rpmalloc_stat_dec(counter) atomic_decr32(counter)
-#  define _rpmalloc_stat_add(counter, value) atomic_add32(counter, (int32_t)(value))
-#  define _rpmalloc_stat_add64(counter, value) atomic_add64(counter, (int64_t)(value))
-#  define _rpmalloc_stat_add_peak(counter, value, peak) do { int32_t _cur_count = atomic_add32(counter, (int32_t)(value)); if (_cur_count > (peak)) peak = _cur_count; } while (0)
-#  define _rpmalloc_stat_sub(counter, value) atomic_add32(counter, -(int32_t)(value))
-#  define _rpmalloc_stat_inc_alloc(heap, class_idx) do { \
+#  define _rp_malloc_stat_inc(counter) atomic_incr32(counter)
+#  define _rp_malloc_stat_dec(counter) atomic_decr32(counter)
+#  define _rp_malloc_stat_add(counter, value) atomic_add32(counter, (int32_t)(value))
+#  define _rp_malloc_stat_add64(counter, value) atomic_add64(counter, (int64_t)(value))
+#  define _rp_malloc_stat_add_peak(counter, value, peak) do { int32_t _cur_count = atomic_add32(counter, (int32_t)(value)); if (_cur_count > (peak)) peak = _cur_count; } while (0)
+#  define _rp_malloc_stat_sub(counter, value) atomic_add32(counter, -(int32_t)(value))
+#  define _rp_malloc_stat_inc_alloc(heap, class_idx) do { \
 	int32_t alloc_current = atomic_incr32(&heap->size_class_use[class_idx].alloc_current); \
 	if (alloc_current > heap->size_class_use[class_idx].alloc_peak) \
 		heap->size_class_use[class_idx].alloc_peak = alloc_current; \
 	atomic_incr32(&heap->size_class_use[class_idx].alloc_total); \
 } while(0)
-#  define _rpmalloc_stat_inc_free(heap, class_idx) do { \
+#  define _rp_malloc_stat_inc_free(heap, class_idx) do { \
 	atomic_decr32(&heap->size_class_use[class_idx].alloc_current); \
 	atomic_incr32(&heap->size_class_use[class_idx].free_total); \
 } while(0)
 #else
-#  define _rpmalloc_stat_inc(counter) do {} while(0)
-#  define _rpmalloc_stat_dec(counter) do {} while(0)
-#  define _rpmalloc_stat_add(counter, value) do {} while(0)
-#  define _rpmalloc_stat_add64(counter, value) do {} while(0)
-#  define _rpmalloc_stat_add_peak(counter, value, peak) do {} while (0)
-#  define _rpmalloc_stat_sub(counter, value) do {} while(0)
-#  define _rpmalloc_stat_inc_alloc(heap, class_idx) do {} while(0)
-#  define _rpmalloc_stat_inc_free(heap, class_idx) do {} while(0)
+#  define _rp_malloc_stat_inc(counter) do {} while(0)
+#  define _rp_malloc_stat_dec(counter) do {} while(0)
+#  define _rp_malloc_stat_add(counter, value) do {} while(0)
+#  define _rp_malloc_stat_add64(counter, value) do {} while(0)
+#  define _rp_malloc_stat_add_peak(counter, value, peak) do {} while (0)
+#  define _rp_malloc_stat_sub(counter, value) do {} while(0)
+#  define _rp_malloc_stat_inc_alloc(heap, class_idx) do {} while(0)
+#  define _rp_malloc_stat_inc_free(heap, class_idx) do {} while(0)
 #endif
 
 
@@ -591,7 +591,7 @@ struct heap_t {
 	//! Arrays of fully freed spans, large spans with > 1 span count
 	span_large_cache_t span_large_cache[LARGE_CLASS_COUNT - 1];
 #endif
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	//! Double linked list of fully utilized spans with free blocks for each size class.
 	//  Previous span pointer in head points to tail span of list.
 	span_t*      full_span[SIZE_CLASS_COUNT];
@@ -652,18 +652,18 @@ struct global_cache_t {
 #define _memory_default_span_mask (~((uintptr_t)(_memory_span_size - 1)))
 
 //! Initialized flag
-static int _rpmalloc_initialized;
+static int _rp_malloc_initialized;
 //! Main thread ID
-static uintptr_t _rpmalloc_main_thread_id;
+static uintptr_t _rp_malloc_main_thread_id;
 //! Configuration
-static rpmalloc_config_t _memory_config;
+static rp_malloc_config_t _memory_config;
 //! Memory page size
 static size_t _memory_page_size;
 //! Shift to divide by page size
 static size_t _memory_page_size_shift;
 //! Granularity at which memory pages are mapped by OS
 static size_t _memory_map_granularity;
-#if RPMALLOC_CONFIGURABLE
+#if RP_MALLOC_CONFIGURABLE
 //! Size of a span of memory pages
 static size_t _memory_span_size;
 //! Shift to divide by span size
@@ -704,7 +704,7 @@ static heap_t* _memory_heaps[HEAP_ARRAY_SIZE];
 static atomic32_t _memory_global_lock;
 //! Orphaned heaps
 static heap_t* _memory_orphan_heaps;
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 //! Orphaned heaps (first class heaps)
 static heap_t* _memory_first_class_orphan_heaps;
 #endif
@@ -777,7 +777,7 @@ get_thread_heap(void) {
 #if ENABLE_PRELOAD
 	if (EXPECTED(heap != 0))
 		return heap;
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 	return get_thread_heap_raw();
 #else
 	return heap;
@@ -831,15 +831,15 @@ set_thread_heap(heap_t* heap) {
 
 //! Set main thread ID
 extern void
-rpmalloc_set_main_thread(void);
+rp_malloc_set_main_thread(void);
 
 void
-rpmalloc_set_main_thread(void) {
-	_rpmalloc_main_thread_id = get_thread_id();
+rp_malloc_set_main_thread(void) {
+	_rp_malloc_main_thread_id = get_thread_id();
 }
 
 static void
-_rpmalloc_spin(void) {
+_rp_malloc_spin(void) {
 #if defined(_MSC_VER)
 #if defined(_M_ARM64)
 	__yield();
@@ -863,15 +863,15 @@ _rpmalloc_spin(void) {
 
 #if defined(_WIN32) && (!defined(BUILD_DYNAMIC_LINK) || !BUILD_DYNAMIC_LINK)
 static void NTAPI
-_rpmalloc_thread_destructor(void* value) {
+_rp_malloc_thread_destructor(void* value) {
 #if ENABLE_OVERRIDE
-	// If this is called on main thread it means rpmalloc_finalize
+	// If this is called on main thread it means rp_malloc_finalize
 	// has not been called and shutdown is forced (through _exit) or unclean
-	if (get_thread_id() == _rpmalloc_main_thread_id)
+	if (get_thread_id() == _rp_malloc_main_thread_id)
 		return;
 #endif
 	if (value)
-		rpmalloc_thread_finalize(1);
+		rp_malloc_thread_finalize(1);
 }
 #endif
 
@@ -883,7 +883,7 @@ _rpmalloc_thread_destructor(void* value) {
 //////
 
 static void
-_rpmalloc_set_name(void* address, size_t size) {
+_rp_malloc_set_name(void* address, size_t size) {
 #if defined(__linux__) || defined(__ANDROID__)
 	const char *name = _memory_huge_pages ? _memory_config.huge_page_name : _memory_config.page_name;
 	if (address == MAP_FAILED || !name)
@@ -903,13 +903,13 @@ _rpmalloc_set_name(void* address, size_t size) {
 //  offset receives the offset in bytes from start of mapped region
 //  returns address to start of mapped region to use
 static void*
-_rpmalloc_mmap(size_t size, size_t* offset) {
-	rpmalloc_assert(!(size % _memory_page_size), "Invalid mmap size");
-	rpmalloc_assert(size >= _memory_page_size, "Invalid mmap size");
+_rp_malloc_mmap(size_t size, size_t* offset) {
+	rp_malloc_assert(!(size % _memory_page_size), "Invalid mmap size");
+	rp_malloc_assert(size >= _memory_page_size, "Invalid mmap size");
 	void* address = _memory_config.memory_map(size, offset);
 	if (EXPECTED(address != 0)) {
-		_rpmalloc_stat_add_peak(&_mapped_pages, (size >> _memory_page_size_shift), _mapped_pages_peak);
-		_rpmalloc_stat_add(&_mapped_total, (size >> _memory_page_size_shift));
+		_rp_malloc_stat_add_peak(&_mapped_pages, (size >> _memory_page_size_shift), _mapped_pages_peak);
+		_rp_malloc_stat_add(&_mapped_total, (size >> _memory_page_size_shift));
 	}
 	return address;
 }
@@ -920,32 +920,32 @@ _rpmalloc_mmap(size_t size, size_t* offset) {
 //  offset is the offset in bytes to the actual mapped region, as set by _memory_map
 //  release is set to 0 for partial unmap, or size of entire range for a full unmap
 static void
-_rpmalloc_unmap(void* address, size_t size, size_t offset, size_t release) {
-	rpmalloc_assert(!release || (release >= size), "Invalid unmap size");
-	rpmalloc_assert(!release || (release >= _memory_page_size), "Invalid unmap size");
+_rp_malloc_unmap(void* address, size_t size, size_t offset, size_t release) {
+	rp_malloc_assert(!release || (release >= size), "Invalid unmap size");
+	rp_malloc_assert(!release || (release >= _memory_page_size), "Invalid unmap size");
 	if (release) {
-		rpmalloc_assert(!(release % _memory_page_size), "Invalid unmap size");
-		_rpmalloc_stat_sub(&_mapped_pages, (release >> _memory_page_size_shift));
-		_rpmalloc_stat_add(&_unmapped_total, (release >> _memory_page_size_shift));
+		rp_malloc_assert(!(release % _memory_page_size), "Invalid unmap size");
+		_rp_malloc_stat_sub(&_mapped_pages, (release >> _memory_page_size_shift));
+		_rp_malloc_stat_add(&_unmapped_total, (release >> _memory_page_size_shift));
 	}
 	_memory_config.memory_unmap(address, size, offset, release);
 }
 
 //! Default implementation to map new pages to virtual memory
 static void*
-_rpmalloc_mmap_os(size_t size, size_t* offset) {
+_rp_malloc_mmap_os(size_t size, size_t* offset) {
 	//Either size is a heap (a single page) or a (multiple) span - we only need to align spans, and only if larger than map granularity
 	size_t padding = ((size >= _memory_span_size) && (_memory_span_size > _memory_map_granularity)) ? _memory_span_size : 0;
-	rpmalloc_assert(size >= _memory_page_size, "Invalid mmap size");
+	rp_malloc_assert(size >= _memory_page_size, "Invalid mmap size");
 #if PLATFORM_WINDOWS
 	//Ok to MEM_COMMIT - according to MSDN, "actual physical pages are not allocated unless/until the virtual addresses are actually accessed"
 	void* ptr = VirtualAlloc(0, size + padding, (_memory_huge_pages ? MEM_LARGE_PAGES : 0) | MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
 	if (!ptr) {
 		if (_memory_config.map_fail_callback) {
 			if (_memory_config.map_fail_callback(size + padding))
-				return _rpmalloc_mmap_os(size, offset);
+				return _rp_malloc_mmap_os(size, offset);
 		} else {
-			rpmalloc_assert(ptr, "Failed to map virtual memory block");
+			rp_malloc_assert(ptr, "Failed to map virtual memory block");
 		}
 		return 0;
 	}
@@ -966,11 +966,11 @@ _rpmalloc_mmap_os(size_t size, size_t* offset) {
 		if (ptr && ptr != MAP_FAILED) {
 			int prm = madvise(ptr, size + padding, MADV_HUGEPAGE);
 			(void)prm;
-			rpmalloc_assert((prm == 0), "Failed to promote the page to THP");
+			rp_malloc_assert((prm == 0), "Failed to promote the page to THP");
 		}
 	}
 #    endif
-	_rpmalloc_set_name(ptr, size + padding);
+	_rp_malloc_set_name(ptr, size + padding);
 #  elif defined(MAP_ALIGNED)
 	const size_t align = (sizeof(size_t) * 8) - (size_t)(__builtin_clzl(size - 1));
 	void* ptr = mmap(0, size + padding, PROT_READ | PROT_WRITE, (_memory_huge_pages ? MAP_ALIGNED(align) : 0) | flags, -1, 0);
@@ -983,32 +983,32 @@ _rpmalloc_mmap_os(size_t size, size_t* offset) {
 	if ((ptr == MAP_FAILED) || !ptr) {
 		if (_memory_config.map_fail_callback) {
 			if (_memory_config.map_fail_callback(size + padding))
-				return _rpmalloc_mmap_os(size, offset);
+				return _rp_malloc_mmap_os(size, offset);
 		} else if (errno != ENOMEM) {
-			rpmalloc_assert((ptr != MAP_FAILED) && ptr, "Failed to map virtual memory block");
+			rp_malloc_assert((ptr != MAP_FAILED) && ptr, "Failed to map virtual memory block");
 		}
 		return 0;
 	}
 #endif
-	_rpmalloc_stat_add(&_mapped_pages_os, (int32_t)((size + padding) >> _memory_page_size_shift));
+	_rp_malloc_stat_add(&_mapped_pages_os, (int32_t)((size + padding) >> _memory_page_size_shift));
 	if (padding) {
 		size_t final_padding = padding - ((uintptr_t)ptr & ~_memory_span_mask);
-		rpmalloc_assert(final_padding <= _memory_span_size, "Internal failure in padding");
-		rpmalloc_assert(final_padding <= padding, "Internal failure in padding");
-		rpmalloc_assert(!(final_padding % 8), "Internal failure in padding");
+		rp_malloc_assert(final_padding <= _memory_span_size, "Internal failure in padding");
+		rp_malloc_assert(final_padding <= padding, "Internal failure in padding");
+		rp_malloc_assert(!(final_padding % 8), "Internal failure in padding");
 		ptr = pointer_offset(ptr, final_padding);
 		*offset = final_padding >> 3;
 	}
-	rpmalloc_assert((size < _memory_span_size) || !((uintptr_t)ptr & ~_memory_span_mask), "Internal failure in padding");
+	rp_malloc_assert((size < _memory_span_size) || !((uintptr_t)ptr & ~_memory_span_mask), "Internal failure in padding");
 	return ptr;
 }
 
 //! Default implementation to unmap pages from virtual memory
 static void
-_rpmalloc_unmap_os(void* address, size_t size, size_t offset, size_t release) {
-	rpmalloc_assert(release || (offset == 0), "Invalid unmap size");
-	rpmalloc_assert(!release || (release >= _memory_page_size), "Invalid unmap size");
-	rpmalloc_assert(size >= _memory_page_size, "Invalid unmap size");
+_rp_malloc_unmap_os(void* address, size_t size, size_t offset, size_t release) {
+	rp_malloc_assert(release || (offset == 0), "Invalid unmap size");
+	rp_malloc_assert(!release || (release >= _memory_page_size), "Invalid unmap size");
+	rp_malloc_assert(size >= _memory_page_size, "Invalid unmap size");
 	if (release && offset) {
 		offset <<= 3;
 		address = pointer_offset(address, -(int32_t)offset);
@@ -1020,12 +1020,12 @@ _rpmalloc_unmap_os(void* address, size_t size, size_t offset, size_t release) {
 #if !DISABLE_UNMAP
 #if PLATFORM_WINDOWS
 	if (!VirtualFree(address, release ? 0 : size, release ? MEM_RELEASE : MEM_DECOMMIT)) {
-		rpmalloc_assert(0, "Failed to unmap virtual memory block");
+		rp_malloc_assert(0, "Failed to unmap virtual memory block");
 	}
 #else
 	if (release) {
 		if (munmap(address, release)) {
-			rpmalloc_assert(0, "Failed to unmap virtual memory block");
+			rp_malloc_assert(0, "Failed to unmap virtual memory block");
 		}
 	} else {
 #if defined(MADV_FREE_REUSABLE)
@@ -1042,23 +1042,23 @@ _rpmalloc_unmap_os(void* address, size_t size, size_t offset, size_t release) {
 #else
 		if (posix_madvise(address, size, POSIX_MADV_DONTNEED)) {
 #endif
-			rpmalloc_assert(0, "Failed to madvise virtual memory block as free");
+			rp_malloc_assert(0, "Failed to madvise virtual memory block as free");
 		}
 	}
 #endif
 #endif
 	if (release)
-		_rpmalloc_stat_sub(&_mapped_pages_os, release >> _memory_page_size_shift);
+		_rp_malloc_stat_sub(&_mapped_pages_os, release >> _memory_page_size_shift);
 }
 
 static void
-_rpmalloc_span_mark_as_subspan_unless_master(span_t* master, span_t* subspan, size_t span_count);
+_rp_malloc_span_mark_as_subspan_unless_master(span_t* master, span_t* subspan, size_t span_count);
 
 //! Use global reserved spans to fulfill a memory map request (reserve size must be checked by caller)
 static span_t*
-_rpmalloc_global_get_reserved_spans(size_t span_count) {
+_rp_malloc_global_get_reserved_spans(size_t span_count) {
 	span_t* span = _memory_global_reserve;
-	_rpmalloc_span_mark_as_subspan_unless_master(_memory_global_reserve_master, span, span_count);
+	_rp_malloc_span_mark_as_subspan_unless_master(_memory_global_reserve_master, span, span_count);
 	_memory_global_reserve_count -= span_count;
 	if (_memory_global_reserve_count)
 		_memory_global_reserve = (span_t*)pointer_offset(span, span_count << _memory_span_size_shift);
@@ -1069,7 +1069,7 @@ _rpmalloc_global_get_reserved_spans(size_t span_count) {
 
 //! Store the given spans as global reserve (must only be called from within new heap allocation, not thread safe)
 static void
-_rpmalloc_global_set_reserved_spans(span_t* master, span_t* reserve, size_t reserve_span_count) {
+_rp_malloc_global_set_reserved_spans(span_t* master, span_t* reserve, size_t reserve_span_count) {
 	_memory_global_reserve_master = master;
 	_memory_global_reserve_count = reserve_span_count;
 	_memory_global_reserve = reserve;
@@ -1084,7 +1084,7 @@ _rpmalloc_global_set_reserved_spans(span_t* master, span_t* reserve, size_t rese
 
 //! Add a span to double linked list at the head
 static void
-_rpmalloc_span_double_link_list_add(span_t** head, span_t* span) {
+_rp_malloc_span_double_link_list_add(span_t** head, span_t* span) {
 	if (*head)
 		(*head)->prev = span;
 	span->next = *head;
@@ -1093,16 +1093,16 @@ _rpmalloc_span_double_link_list_add(span_t** head, span_t* span) {
 
 //! Pop head span from double linked list
 static void
-_rpmalloc_span_double_link_list_pop_head(span_t** head, span_t* span) {
-	rpmalloc_assert(*head == span, "Linked list corrupted");
+_rp_malloc_span_double_link_list_pop_head(span_t** head, span_t* span) {
+	rp_malloc_assert(*head == span, "Linked list corrupted");
 	span = *head;
 	*head = span->next;
 }
 
 //! Remove a span from double linked list
 static void
-_rpmalloc_span_double_link_list_remove(span_t** head, span_t* span) {
-	rpmalloc_assert(*head, "Linked list corrupted");
+_rp_malloc_span_double_link_list_remove(span_t** head, span_t* span) {
+	rp_malloc_assert(*head, "Linked list corrupted");
 	if (*head == span) {
 		*head = span->next;
 	} else {
@@ -1122,18 +1122,18 @@ _rpmalloc_span_double_link_list_remove(span_t** head, span_t* span) {
 //////
 
 static void
-_rpmalloc_heap_cache_insert(heap_t* heap, span_t* span);
+_rp_malloc_heap_cache_insert(heap_t* heap, span_t* span);
 
 static void
-_rpmalloc_heap_finalize(heap_t* heap);
+_rp_malloc_heap_finalize(heap_t* heap);
 
 static void
-_rpmalloc_heap_set_reserved_spans(heap_t* heap, span_t* master, span_t* reserve, size_t reserve_span_count);
+_rp_malloc_heap_set_reserved_spans(heap_t* heap, span_t* master, span_t* reserve, size_t reserve_span_count);
 
 //! Declare the span to be a subspan and store distance from master span and span count
 static void
-_rpmalloc_span_mark_as_subspan_unless_master(span_t* master, span_t* subspan, size_t span_count) {
-	rpmalloc_assert((subspan != master) || (subspan->flags & SPAN_FLAG_MASTER), "Span master pointer and/or flag mismatch");
+_rp_malloc_span_mark_as_subspan_unless_master(span_t* master, span_t* subspan, size_t span_count) {
+	rp_malloc_assert((subspan != master) || (subspan->flags & SPAN_FLAG_MASTER), "Span master pointer and/or flag mismatch");
 	if (subspan != master) {
 		subspan->flags = SPAN_FLAG_SUBSPAN;
 		subspan->offset_from_master = (uint32_t)((uintptr_t)pointer_diff(subspan, master) >> _memory_span_size_shift);
@@ -1144,22 +1144,22 @@ _rpmalloc_span_mark_as_subspan_unless_master(span_t* master, span_t* subspan, si
 
 //! Use reserved spans to fulfill a memory map request (reserve size must be checked by caller)
 static span_t*
-_rpmalloc_span_map_from_reserve(heap_t* heap, size_t span_count) {
+_rp_malloc_span_map_from_reserve(heap_t* heap, size_t span_count) {
 	//Update the heap span reserve
 	span_t* span = heap->span_reserve;
 	heap->span_reserve = (span_t*)pointer_offset(span, span_count * _memory_span_size);
 	heap->spans_reserved -= (uint32_t)span_count;
 
-	_rpmalloc_span_mark_as_subspan_unless_master(heap->span_reserve_master, span, span_count);
+	_rp_malloc_span_mark_as_subspan_unless_master(heap->span_reserve_master, span, span_count);
 	if (span_count <= LARGE_CLASS_COUNT)
-		_rpmalloc_stat_inc(&heap->span_use[span_count - 1].spans_from_reserved);
+		_rp_malloc_stat_inc(&heap->span_use[span_count - 1].spans_from_reserved);
 
 	return span;
 }
 
 //! Get the aligned number of spans to map in based on wanted count, configured mapping granularity and the page size
 static size_t
-_rpmalloc_span_align_count(size_t span_count) {
+_rp_malloc_span_align_count(size_t span_count) {
 	size_t request_count = (span_count > _memory_span_map_count) ? span_count : _memory_span_map_count;
 	if ((_memory_page_size > _memory_span_size) && ((request_count * _memory_span_size) % _memory_page_size))
 		request_count += _memory_span_map_count - (request_count % _memory_span_map_count);
@@ -1168,7 +1168,7 @@ _rpmalloc_span_align_count(size_t span_count) {
 
 //! Setup a newly mapped span
 static void
-_rpmalloc_span_initialize(span_t* span, size_t total_span_count, size_t span_count, size_t align_offset) {
+_rp_malloc_span_initialize(span_t* span, size_t total_span_count, size_t span_count, size_t align_offset) {
 	span->total_spans = (uint32_t)total_span_count;
 	span->span_count = (uint32_t)span_count;
 	span->align_offset = (uint32_t)align_offset;
@@ -1177,74 +1177,74 @@ _rpmalloc_span_initialize(span_t* span, size_t total_span_count, size_t span_cou
 }
 
 static void
-_rpmalloc_span_unmap(span_t* span);
+_rp_malloc_span_unmap(span_t* span);
 
 //! Map an aligned set of spans, taking configured mapping granularity and the page size into account
 static span_t*
-_rpmalloc_span_map_aligned_count(heap_t* heap, size_t span_count) {
+_rp_malloc_span_map_aligned_count(heap_t* heap, size_t span_count) {
 	//If we already have some, but not enough, reserved spans, release those to heap cache and map a new
 	//full set of spans. Otherwise we would waste memory if page size > span size (huge pages)
-	size_t aligned_span_count = _rpmalloc_span_align_count(span_count);
+	size_t aligned_span_count = _rp_malloc_span_align_count(span_count);
 	size_t align_offset = 0;
-	span_t* span = (span_t*)_rpmalloc_mmap(aligned_span_count * _memory_span_size, &align_offset);
+	span_t* span = (span_t*)_rp_malloc_mmap(aligned_span_count * _memory_span_size, &align_offset);
 	if (!span)
 		return 0;
-	_rpmalloc_span_initialize(span, aligned_span_count, span_count, align_offset);
-	_rpmalloc_stat_inc(&_master_spans);
+	_rp_malloc_span_initialize(span, aligned_span_count, span_count, align_offset);
+	_rp_malloc_stat_inc(&_master_spans);
 	if (span_count <= LARGE_CLASS_COUNT)
-		_rpmalloc_stat_inc(&heap->span_use[span_count - 1].spans_map_calls);
+		_rp_malloc_stat_inc(&heap->span_use[span_count - 1].spans_map_calls);
 	if (aligned_span_count > span_count) {
 		span_t* reserved_spans = (span_t*)pointer_offset(span, span_count * _memory_span_size);
 		size_t reserved_count = aligned_span_count - span_count;
 		if (heap->spans_reserved) {
-			_rpmalloc_span_mark_as_subspan_unless_master(heap->span_reserve_master, heap->span_reserve, heap->spans_reserved);
-			_rpmalloc_heap_cache_insert(heap, heap->span_reserve);
+			_rp_malloc_span_mark_as_subspan_unless_master(heap->span_reserve_master, heap->span_reserve, heap->spans_reserved);
+			_rp_malloc_heap_cache_insert(heap, heap->span_reserve);
 		}
 		if (reserved_count > _memory_heap_reserve_count) {
-			// If huge pages or eager spam map count, the global reserve spin lock is held by caller, _rpmalloc_span_map
-			rpmalloc_assert(atomic_load32(&_memory_global_lock) == 1, "Global spin lock not held as expected");
+			// If huge pages or eager spam map count, the global reserve spin lock is held by caller, _rp_malloc_span_map
+			rp_malloc_assert(atomic_load32(&_memory_global_lock) == 1, "Global spin lock not held as expected");
 			size_t remain_count = reserved_count - _memory_heap_reserve_count;
 			reserved_count = _memory_heap_reserve_count;
 			span_t* remain_span = (span_t*)pointer_offset(reserved_spans, reserved_count * _memory_span_size);
 			if (_memory_global_reserve) {
-				_rpmalloc_span_mark_as_subspan_unless_master(_memory_global_reserve_master, _memory_global_reserve, _memory_global_reserve_count);
-				_rpmalloc_span_unmap(_memory_global_reserve);
+				_rp_malloc_span_mark_as_subspan_unless_master(_memory_global_reserve_master, _memory_global_reserve, _memory_global_reserve_count);
+				_rp_malloc_span_unmap(_memory_global_reserve);
 			}
-			_rpmalloc_global_set_reserved_spans(span, remain_span, remain_count);
+			_rp_malloc_global_set_reserved_spans(span, remain_span, remain_count);
 		}
-		_rpmalloc_heap_set_reserved_spans(heap, span, reserved_spans, reserved_count);
+		_rp_malloc_heap_set_reserved_spans(heap, span, reserved_spans, reserved_count);
 	}
 	return span;
 }
 
 //! Map in memory pages for the given number of spans (or use previously reserved pages)
 static span_t*
-_rpmalloc_span_map(heap_t* heap, size_t span_count) {
+_rp_malloc_span_map(heap_t* heap, size_t span_count) {
 	if (span_count <= heap->spans_reserved)
-		return _rpmalloc_span_map_from_reserve(heap, span_count);
+		return _rp_malloc_span_map_from_reserve(heap, span_count);
 	span_t* span = 0;
 	int use_global_reserve = (_memory_page_size > _memory_span_size) || (_memory_span_map_count > _memory_heap_reserve_count);
 	if (use_global_reserve) {
 		// If huge pages, make sure only one thread maps more memory to avoid bloat
 		while (!atomic_cas32_acquire(&_memory_global_lock, 1, 0))
-			_rpmalloc_spin();
+			_rp_malloc_spin();
 		if (_memory_global_reserve_count >= span_count) {
 			size_t reserve_count = (!heap->spans_reserved ? _memory_heap_reserve_count : span_count);
 			if (_memory_global_reserve_count < reserve_count)
 				reserve_count = _memory_global_reserve_count;
-			span = _rpmalloc_global_get_reserved_spans(reserve_count);
+			span = _rp_malloc_global_get_reserved_spans(reserve_count);
 			if (span) {
 				if (reserve_count > span_count) {
 					span_t* reserved_span = (span_t*)pointer_offset(span, span_count << _memory_span_size_shift);
-					_rpmalloc_heap_set_reserved_spans(heap, _memory_global_reserve_master, reserved_span, reserve_count - span_count);
+					_rp_malloc_heap_set_reserved_spans(heap, _memory_global_reserve_master, reserved_span, reserve_count - span_count);
 				}
-				// Already marked as subspan in _rpmalloc_global_get_reserved_spans
+				// Already marked as subspan in _rp_malloc_global_get_reserved_spans
 				span->span_count = (uint32_t)span_count;
 			}
 		}
 	}
 	if (!span)
-		span = _rpmalloc_span_map_aligned_count(heap, span_count);
+		span = _rp_malloc_span_map_aligned_count(heap, span_count);
 	if (use_global_reserve)
 		atomic_store32_release(&_memory_global_lock, 0);
 	return span;
@@ -1252,58 +1252,58 @@ _rpmalloc_span_map(heap_t* heap, size_t span_count) {
 
 //! Unmap memory pages for the given number of spans (or mark as unused if no partial unmappings)
 static void
-_rpmalloc_span_unmap(span_t* span) {
-	rpmalloc_assert((span->flags & SPAN_FLAG_MASTER) || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
-	rpmalloc_assert(!(span->flags & SPAN_FLAG_MASTER) || !(span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+_rp_malloc_span_unmap(span_t* span) {
+	rp_malloc_assert((span->flags & SPAN_FLAG_MASTER) || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+	rp_malloc_assert(!(span->flags & SPAN_FLAG_MASTER) || !(span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
 
 	int is_master = !!(span->flags & SPAN_FLAG_MASTER);
 	span_t* master = is_master ? span : ((span_t*)pointer_offset(span, -(intptr_t)((uintptr_t)span->offset_from_master * _memory_span_size)));
-	rpmalloc_assert(is_master || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
-	rpmalloc_assert(master->flags & SPAN_FLAG_MASTER, "Span flag corrupted");
+	rp_malloc_assert(is_master || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+	rp_malloc_assert(master->flags & SPAN_FLAG_MASTER, "Span flag corrupted");
 
 	size_t span_count = span->span_count;
 	if (!is_master) {
 		//Directly unmap subspans (unless huge pages, in which case we defer and unmap entire page range with master)
-		rpmalloc_assert(span->align_offset == 0, "Span align offset corrupted");
+		rp_malloc_assert(span->align_offset == 0, "Span align offset corrupted");
 		if (_memory_span_size >= _memory_page_size)
-			_rpmalloc_unmap(span, span_count * _memory_span_size, 0, 0);
+			_rp_malloc_unmap(span, span_count * _memory_span_size, 0, 0);
 	} else {
 		//Special double flag to denote an unmapped master
 		//It must be kept in memory since span header must be used
 		span->flags |= SPAN_FLAG_MASTER | SPAN_FLAG_SUBSPAN | SPAN_FLAG_UNMAPPED_MASTER;
-		_rpmalloc_stat_add(&_unmapped_master_spans, 1);
+		_rp_malloc_stat_add(&_unmapped_master_spans, 1);
 	}
 
 	if (atomic_add32(&master->remaining_spans, -(int32_t)span_count) <= 0) {
 		//Everything unmapped, unmap the master span with release flag to unmap the entire range of the super span
-		rpmalloc_assert(!!(master->flags & SPAN_FLAG_MASTER) && !!(master->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+		rp_malloc_assert(!!(master->flags & SPAN_FLAG_MASTER) && !!(master->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
 		size_t unmap_count = master->span_count;
 		if (_memory_span_size < _memory_page_size)
 			unmap_count = master->total_spans;
-		_rpmalloc_stat_sub(&_master_spans, 1);
-		_rpmalloc_stat_sub(&_unmapped_master_spans, 1);
-		_rpmalloc_unmap(master, unmap_count * _memory_span_size, master->align_offset, (size_t)master->total_spans * _memory_span_size);
+		_rp_malloc_stat_sub(&_master_spans, 1);
+		_rp_malloc_stat_sub(&_unmapped_master_spans, 1);
+		_rp_malloc_unmap(master, unmap_count * _memory_span_size, master->align_offset, (size_t)master->total_spans * _memory_span_size);
 	}
 }
 
 //! Move the span (used for small or medium allocations) to the heap thread cache
 static void
-_rpmalloc_span_release_to_cache(heap_t* heap, span_t* span) {
-	rpmalloc_assert(heap == span->heap, "Span heap pointer corrupted");
-	rpmalloc_assert(span->size_class < SIZE_CLASS_COUNT, "Invalid span size class");
-	rpmalloc_assert(span->span_count == 1, "Invalid span count");
+_rp_malloc_span_release_to_cache(heap_t* heap, span_t* span) {
+	rp_malloc_assert(heap == span->heap, "Span heap pointer corrupted");
+	rp_malloc_assert(span->size_class < SIZE_CLASS_COUNT, "Invalid span size class");
+	rp_malloc_assert(span->span_count == 1, "Invalid span count");
 #if ENABLE_ADAPTIVE_THREAD_CACHE || ENABLE_STATISTICS
 	atomic_decr32(&heap->span_use[0].current);
 #endif
-	_rpmalloc_stat_dec(&heap->size_class_use[span->size_class].spans_current);
+	_rp_malloc_stat_dec(&heap->size_class_use[span->size_class].spans_current);
 	if (!heap->finalize) {
-		_rpmalloc_stat_inc(&heap->span_use[0].spans_to_cache);
-		_rpmalloc_stat_inc(&heap->size_class_use[span->size_class].spans_to_cache);
+		_rp_malloc_stat_inc(&heap->span_use[0].spans_to_cache);
+		_rp_malloc_stat_inc(&heap->size_class_use[span->size_class].spans_to_cache);
 		if (heap->size_class[span->size_class].cache)
-			_rpmalloc_heap_cache_insert(heap, heap->size_class[span->size_class].cache);
+			_rp_malloc_heap_cache_insert(heap, heap->size_class[span->size_class].cache);
 		heap->size_class[span->size_class].cache = span;
 	} else {
-		_rpmalloc_span_unmap(span);
+		_rp_malloc_span_unmap(span);
 	}
 }
 
@@ -1311,7 +1311,7 @@ _rpmalloc_span_release_to_cache(heap_t* heap, span_t* span) {
 //! as allocated, returning number of blocks in list
 static uint32_t
 free_list_partial_init(void** list, void** first_block, void* page_start, void* block_start, uint32_t block_count, uint32_t block_size) {
-	rpmalloc_assert(block_count, "Internal failure");
+	rp_malloc_assert(block_count, "Internal failure");
 	*first_block = block_start;
 	if (block_count > 1) {
 		void* free_block = pointer_offset(block_start, block_size);
@@ -1340,8 +1340,8 @@ free_list_partial_init(void** list, void** first_block, void* page_start, void* 
 
 //! Initialize an unused span (from cache or mapped) to be new active span, putting the initial free list in heap class free list
 static void*
-_rpmalloc_span_initialize_new(heap_t* heap, heap_size_class_t* heap_size_class, span_t* span, uint32_t class_idx) {
-	rpmalloc_assert(span->span_count == 1, "Internal failure");
+_rp_malloc_span_initialize_new(heap_t* heap, heap_size_class_t* heap_size_class, span_t* span, uint32_t class_idx) {
+	rp_malloc_assert(span->span_count == 1, "Internal failure");
 	size_class_t* size_class = _memory_size_class + class_idx;
 	span->size_class = class_idx;
 	span->heap = heap;
@@ -1358,11 +1358,11 @@ _rpmalloc_span_initialize_new(heap_t* heap, heap_size_class_t* heap_size_class, 
 		span, pointer_offset(span, SPAN_HEADER_SIZE), size_class->block_count, size_class->block_size);
 	//Link span as partial if there remains blocks to be initialized as free list, or full if fully initialized
 	if (span->free_list_limit < span->block_count) {
-		_rpmalloc_span_double_link_list_add(&heap_size_class->partial_span, span);
+		_rp_malloc_span_double_link_list_add(&heap_size_class->partial_span, span);
 		span->used_count = span->free_list_limit;
 	} else {
-#if RPMALLOC_FIRST_CLASS_HEAPS
-		_rpmalloc_span_double_link_list_add(&heap->full_span[class_idx], span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+		_rp_malloc_span_double_link_list_add(&heap->full_span[class_idx], span);
 #endif
 		++heap->full_span_count;
 		span->used_count = span->block_count;
@@ -1371,9 +1371,9 @@ _rpmalloc_span_initialize_new(heap_t* heap, heap_size_class_t* heap_size_class, 
 }
 
 static void
-_rpmalloc_span_extract_free_list_deferred(span_t* span) {
+_rp_malloc_span_extract_free_list_deferred(span_t* span) {
 	// We need acquire semantics on the CAS operation since we are interested in the list size
-	// Refer to _rpmalloc_deallocate_defer_small_or_medium for further comments on this dependency
+	// Refer to _rp_malloc_deallocate_defer_small_or_medium for further comments on this dependency
 	do {
 		span->free_list = atomic_exchange_ptr_acquire(&span->free_list_deferred, INVALID_POINTER);
 	} while (span->free_list == INVALID_POINTER);
@@ -1383,13 +1383,13 @@ _rpmalloc_span_extract_free_list_deferred(span_t* span) {
 }
 
 static int
-_rpmalloc_span_is_fully_utilized(span_t* span) {
-	rpmalloc_assert(span->free_list_limit <= span->block_count, "Span free list corrupted");
+_rp_malloc_span_is_fully_utilized(span_t* span) {
+	rp_malloc_assert(span->free_list_limit <= span->block_count, "Span free list corrupted");
 	return !span->free_list && (span->free_list_limit >= span->block_count);
 }
 
 static int
-_rpmalloc_span_finalize(heap_t* heap, size_t iclass, span_t* span, span_t** list_head) {
+_rp_malloc_span_finalize(heap_t* heap, size_t iclass, span_t* span, span_t** list_head) {
 	void* free_list = heap->size_class[iclass].free_list;
 	span_t* class_span = (span_t*)((uintptr_t)free_list & _memory_span_mask);
 	if (span == class_span) {
@@ -1415,14 +1415,14 @@ _rpmalloc_span_finalize(heap_t* heap, size_t iclass, span_t* span, span_t** list
 		span->used_count -= free_count;
 	}
 	//If this assert triggers you have memory leaks
-	rpmalloc_assert(span->list_size == span->used_count, "Memory leak detected");
+	rp_malloc_assert(span->list_size == span->used_count, "Memory leak detected");
 	if (span->list_size == span->used_count) {
-		_rpmalloc_stat_dec(&heap->span_use[0].current);
-		_rpmalloc_stat_dec(&heap->size_class_use[iclass].spans_current);
+		_rp_malloc_stat_dec(&heap->span_use[0].current);
+		_rp_malloc_stat_dec(&heap->size_class_use[iclass].spans_current);
 		// This function only used for spans in double linked lists
 		if (list_head)
-			_rpmalloc_span_double_link_list_remove(list_head, span);
-		_rpmalloc_span_unmap(span);
+			_rp_malloc_span_double_link_list_remove(list_head, span);
+		_rp_malloc_span_unmap(span);
 		return 1;
 	}
 	return 0;
@@ -1439,25 +1439,25 @@ _rpmalloc_span_finalize(heap_t* heap, size_t iclass, span_t* span, span_t** list
 
 //! Finalize a global cache
 static void
-_rpmalloc_global_cache_finalize(global_cache_t* cache) {
+_rp_malloc_global_cache_finalize(global_cache_t* cache) {
 	while (!atomic_cas32_acquire(&cache->lock, 1, 0))
-		_rpmalloc_spin();
+		_rp_malloc_spin();
 
 	for (size_t ispan = 0; ispan < cache->count; ++ispan)
-		_rpmalloc_span_unmap(cache->span[ispan]);
+		_rp_malloc_span_unmap(cache->span[ispan]);
 	cache->count = 0;
 
 	while (cache->overflow) {
 		span_t* span = cache->overflow;
 		cache->overflow = span->next;
-		_rpmalloc_span_unmap(span);
+		_rp_malloc_span_unmap(span);
 	}
 
 	atomic_store32_release(&cache->lock, 0);
 }
 
 static void
-_rpmalloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t count) {
+_rp_malloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t count) {
 	const size_t cache_limit = (span_count == 1) ?
 		GLOBAL_CACHE_MULTIPLIER * MAX_THREAD_SPAN_CACHE :
 		GLOBAL_CACHE_MULTIPLIER * (MAX_THREAD_SPAN_LARGE_CACHE - (span_count >> 1));
@@ -1466,7 +1466,7 @@ _rpmalloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t cou
 
 	size_t insert_count = count;
 	while (!atomic_cas32_acquire(&cache->lock, 1, 0))
-		_rpmalloc_spin();
+		_rp_malloc_spin();
 
 #if ENABLE_STATISTICS
 	cache->insert_count += count;
@@ -1499,13 +1499,13 @@ _rpmalloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t cou
 			current_span->next = keep;
 			keep = current_span;
 		} else {
-			_rpmalloc_span_unmap(current_span);
+			_rp_malloc_span_unmap(current_span);
 		}
 	}
 
 	if (keep) {
 		while (!atomic_cas32_acquire(&cache->lock, 1, 0))
-			_rpmalloc_spin();
+			_rp_malloc_spin();
 
 		size_t islot = 0;
 		while (keep) {
@@ -1513,7 +1513,7 @@ _rpmalloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t cou
 				span_t* current_span = cache->span[islot];
 				if (!(current_span->flags & SPAN_FLAG_MASTER) || ((current_span->flags & SPAN_FLAG_MASTER) &&
 				    (atomic_load32(&current_span->remaining_spans) <= (int32_t)current_span->span_count))) {
-					_rpmalloc_span_unmap(current_span);
+					_rp_malloc_span_unmap(current_span);
 					cache->span[islot] = keep;
 					break;
 				}
@@ -1536,12 +1536,12 @@ _rpmalloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t cou
 }
 
 static size_t
-_rpmalloc_global_cache_extract_spans(span_t** span, size_t span_count, size_t count) {
+_rp_malloc_global_cache_extract_spans(span_t** span, size_t span_count, size_t count) {
 	global_cache_t* cache = &_memory_span_cache[span_count - 1];
 
 	size_t extract_count = 0;
 	while (!atomic_cas32_acquire(&cache->lock, 1, 0))
-		_rpmalloc_spin();
+		_rp_malloc_spin();
 
 #if ENABLE_STATISTICS
 	cache->extract_count += count;
@@ -1562,7 +1562,7 @@ _rpmalloc_global_cache_extract_spans(span_t** span, size_t span_count, size_t co
 
 #if ENABLE_ASSERTS
 	for (size_t ispan = 0; ispan < extract_count; ++ispan) {
-		rpmalloc_assert(span[ispan]->span_count == span_count, "Global cache span count mismatch");
+		rp_malloc_assert(span[ispan]->span_count == span_count, "Global cache span count mismatch");
 	}
 #endif
 
@@ -1579,11 +1579,11 @@ _rpmalloc_global_cache_extract_spans(span_t** span, size_t span_count, size_t co
 ///
 //////
 
-static void _rpmalloc_deallocate_huge(span_t*);
+static void _rp_malloc_deallocate_huge(span_t*);
 
 //! Store the given spans as reserve in the given heap
 static void
-_rpmalloc_heap_set_reserved_spans(heap_t* heap, span_t* master, span_t* reserve, size_t reserve_span_count) {
+_rp_malloc_heap_set_reserved_spans(heap_t* heap, span_t* master, span_t* reserve, size_t reserve_span_count) {
 	heap->span_reserve_master = master;
 	heap->span_reserve = reserve;
 	heap->spans_reserved = (uint32_t)reserve_span_count;
@@ -1591,41 +1591,41 @@ _rpmalloc_heap_set_reserved_spans(heap_t* heap, span_t* master, span_t* reserve,
 
 //! Adopt the deferred span cache list, optionally extracting the first single span for immediate re-use
 static void
-_rpmalloc_heap_cache_adopt_deferred(heap_t* heap, span_t** single_span) {
+_rp_malloc_heap_cache_adopt_deferred(heap_t* heap, span_t** single_span) {
 	span_t* span = (span_t*)((void*)atomic_exchange_ptr_acquire(&heap->span_free_deferred, 0));
 	while (span) {
 		span_t* next_span = (span_t*)span->free_list;
-		rpmalloc_assert(span->heap == heap, "Span heap pointer corrupted");
+		rp_malloc_assert(span->heap == heap, "Span heap pointer corrupted");
 		if (EXPECTED(span->size_class < SIZE_CLASS_COUNT)) {
-			rpmalloc_assert(heap->full_span_count, "Heap span counter corrupted");
+			rp_malloc_assert(heap->full_span_count, "Heap span counter corrupted");
 			--heap->full_span_count;
-			_rpmalloc_stat_dec(&heap->span_use[0].spans_deferred);
-#if RPMALLOC_FIRST_CLASS_HEAPS
-			_rpmalloc_span_double_link_list_remove(&heap->full_span[span->size_class], span);
+			_rp_malloc_stat_dec(&heap->span_use[0].spans_deferred);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+			_rp_malloc_span_double_link_list_remove(&heap->full_span[span->size_class], span);
 #endif
-			_rpmalloc_stat_dec(&heap->span_use[0].current);
-			_rpmalloc_stat_dec(&heap->size_class_use[span->size_class].spans_current);
+			_rp_malloc_stat_dec(&heap->span_use[0].current);
+			_rp_malloc_stat_dec(&heap->size_class_use[span->size_class].spans_current);
 			if (single_span && !*single_span)
 				*single_span = span;
 			else
-				_rpmalloc_heap_cache_insert(heap, span);
+				_rp_malloc_heap_cache_insert(heap, span);
 		} else {
 			if (span->size_class == SIZE_CLASS_HUGE) {
-				_rpmalloc_deallocate_huge(span);
+				_rp_malloc_deallocate_huge(span);
 			} else {
-				rpmalloc_assert(span->size_class == SIZE_CLASS_LARGE, "Span size class invalid");
-				rpmalloc_assert(heap->full_span_count, "Heap span counter corrupted");
+				rp_malloc_assert(span->size_class == SIZE_CLASS_LARGE, "Span size class invalid");
+				rp_malloc_assert(heap->full_span_count, "Heap span counter corrupted");
 				--heap->full_span_count;
-#if RPMALLOC_FIRST_CLASS_HEAPS
-				_rpmalloc_span_double_link_list_remove(&heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+				_rp_malloc_span_double_link_list_remove(&heap->large_huge_span, span);
 #endif
 				uint32_t idx = span->span_count - 1;
-				_rpmalloc_stat_dec(&heap->span_use[idx].spans_deferred);
-				_rpmalloc_stat_dec(&heap->span_use[idx].current);
+				_rp_malloc_stat_dec(&heap->span_use[idx].spans_deferred);
+				_rp_malloc_stat_dec(&heap->span_use[idx].current);
 				if (!idx && single_span && !*single_span)
 					*single_span = span;
 				else
-					_rpmalloc_heap_cache_insert(heap, span);
+					_rp_malloc_heap_cache_insert(heap, span);
 			}
 		}
 		span = next_span;
@@ -1633,27 +1633,27 @@ _rpmalloc_heap_cache_adopt_deferred(heap_t* heap, span_t** single_span) {
 }
 
 static void
-_rpmalloc_heap_unmap(heap_t* heap) {
+_rp_malloc_heap_unmap(heap_t* heap) {
 	if (!heap->master_heap) {
 		if ((heap->finalize > 1) && !atomic_load32(&heap->child_count)) {
 			span_t* span = (span_t*)((uintptr_t)heap & _memory_span_mask);
-			_rpmalloc_span_unmap(span);
+			_rp_malloc_span_unmap(span);
 		}
 	} else {
 		if (atomic_decr32(&heap->master_heap->child_count) == 0) {
-			_rpmalloc_heap_unmap(heap->master_heap);
+			_rp_malloc_heap_unmap(heap->master_heap);
 		}
 	}
 }
 
 static void
-_rpmalloc_heap_global_finalize(heap_t* heap) {
+_rp_malloc_heap_global_finalize(heap_t* heap) {
 	if (heap->finalize++ > 1) {
 		--heap->finalize;
 		return;
 	}
 
-	_rpmalloc_heap_finalize(heap);
+	_rp_malloc_heap_finalize(heap);
 
 #if ENABLE_THREAD_CACHE
 	for (size_t iclass = 0; iclass < LARGE_CLASS_COUNT; ++iclass) {
@@ -1663,7 +1663,7 @@ _rpmalloc_heap_global_finalize(heap_t* heap) {
 		else
 			span_cache = (span_cache_t*)(heap->span_large_cache + (iclass - 1));
 		for (size_t ispan = 0; ispan < span_cache->count; ++ispan)
-			_rpmalloc_span_unmap(span_cache->span[ispan]);
+			_rp_malloc_span_unmap(span_cache->span[ispan]);
 		span_cache->count = 0;
 	}
 #endif
@@ -1690,32 +1690,32 @@ _rpmalloc_heap_global_finalize(heap_t* heap) {
 		list_heap->next_heap = heap->next_heap;
 	}
 
-	_rpmalloc_heap_unmap(heap);
+	_rp_malloc_heap_unmap(heap);
 }
 
 //! Insert a single span into thread heap cache, releasing to global cache if overflow
 static void
-_rpmalloc_heap_cache_insert(heap_t* heap, span_t* span) {
+_rp_malloc_heap_cache_insert(heap_t* heap, span_t* span) {
 	if (UNEXPECTED(heap->finalize != 0)) {
-		_rpmalloc_span_unmap(span);
-		_rpmalloc_heap_global_finalize(heap);
+		_rp_malloc_span_unmap(span);
+		_rp_malloc_heap_global_finalize(heap);
 		return;
 	}
 #if ENABLE_THREAD_CACHE
 	size_t span_count = span->span_count;
-	_rpmalloc_stat_inc(&heap->span_use[span_count - 1].spans_to_cache);
+	_rp_malloc_stat_inc(&heap->span_use[span_count - 1].spans_to_cache);
 	if (span_count == 1) {
 		span_cache_t* span_cache = &heap->span_cache;
 		span_cache->span[span_cache->count++] = span;
 		if (span_cache->count == MAX_THREAD_SPAN_CACHE) {
 			const size_t remain_count = MAX_THREAD_SPAN_CACHE - THREAD_SPAN_CACHE_TRANSFER;
 #if ENABLE_GLOBAL_CACHE
-			_rpmalloc_stat_add64(&heap->thread_to_global, THREAD_SPAN_CACHE_TRANSFER * _memory_span_size);
-			_rpmalloc_stat_add(&heap->span_use[span_count - 1].spans_to_global, THREAD_SPAN_CACHE_TRANSFER);
-			_rpmalloc_global_cache_insert_spans(span_cache->span + remain_count, span_count, THREAD_SPAN_CACHE_TRANSFER);
+			_rp_malloc_stat_add64(&heap->thread_to_global, THREAD_SPAN_CACHE_TRANSFER * _memory_span_size);
+			_rp_malloc_stat_add(&heap->span_use[span_count - 1].spans_to_global, THREAD_SPAN_CACHE_TRANSFER);
+			_rp_malloc_global_cache_insert_spans(span_cache->span + remain_count, span_count, THREAD_SPAN_CACHE_TRANSFER);
 #else
 			for (size_t ispan = 0; ispan < THREAD_SPAN_CACHE_TRANSFER; ++ispan)
-				_rpmalloc_span_unmap(span_cache->span[remain_count + ispan]);
+				_rp_malloc_span_unmap(span_cache->span[remain_count + ispan]);
 #endif
 			span_cache->count = remain_count;
 		}
@@ -1729,25 +1729,25 @@ _rpmalloc_heap_cache_insert(heap_t* heap, span_t* span) {
 			const size_t transfer_count = (THREAD_SPAN_LARGE_CACHE_TRANSFER <= transfer_limit ? THREAD_SPAN_LARGE_CACHE_TRANSFER : transfer_limit);
 			const size_t remain_count = cache_limit - transfer_count;
 #if ENABLE_GLOBAL_CACHE
-			_rpmalloc_stat_add64(&heap->thread_to_global, transfer_count * span_count * _memory_span_size);
-			_rpmalloc_stat_add(&heap->span_use[span_count - 1].spans_to_global, transfer_count);
-			_rpmalloc_global_cache_insert_spans(span_cache->span + remain_count, span_count, transfer_count);
+			_rp_malloc_stat_add64(&heap->thread_to_global, transfer_count * span_count * _memory_span_size);
+			_rp_malloc_stat_add(&heap->span_use[span_count - 1].spans_to_global, transfer_count);
+			_rp_malloc_global_cache_insert_spans(span_cache->span + remain_count, span_count, transfer_count);
 #else
 			for (size_t ispan = 0; ispan < transfer_count; ++ispan)
-				_rpmalloc_span_unmap(span_cache->span[remain_count + ispan]);
+				_rp_malloc_span_unmap(span_cache->span[remain_count + ispan]);
 #endif
 			span_cache->count = remain_count;
 		}
 	}
 #else
 	(void)sizeof(heap);
-	_rpmalloc_span_unmap(span);
+	_rp_malloc_span_unmap(span);
 #endif
 }
 
 //! Extract the given number of spans from the different cache levels
 static span_t*
-_rpmalloc_heap_thread_cache_extract(heap_t* heap, size_t span_count) {
+_rp_malloc_heap_thread_cache_extract(heap_t* heap, size_t span_count) {
 	span_t* span = 0;
 #if ENABLE_THREAD_CACHE
 	span_cache_t* span_cache;
@@ -1756,7 +1756,7 @@ _rpmalloc_heap_thread_cache_extract(heap_t* heap, size_t span_count) {
 	else
 		span_cache = (span_cache_t*)(heap->span_large_cache + (span_count - 2));
 	if (span_cache->count) {
-		_rpmalloc_stat_inc(&heap->span_use[span_count - 1].spans_from_cache);
+		_rp_malloc_stat_inc(&heap->span_use[span_count - 1].spans_from_cache);
 		return span_cache->span[--span_cache->count];
 	}
 #endif
@@ -1764,27 +1764,27 @@ _rpmalloc_heap_thread_cache_extract(heap_t* heap, size_t span_count) {
 }
 
 static span_t*
-_rpmalloc_heap_thread_cache_deferred_extract(heap_t* heap, size_t span_count) {
+_rp_malloc_heap_thread_cache_deferred_extract(heap_t* heap, size_t span_count) {
 	span_t* span = 0;
 	if (span_count == 1) {
-		_rpmalloc_heap_cache_adopt_deferred(heap, &span);
+		_rp_malloc_heap_cache_adopt_deferred(heap, &span);
 	} else {
-		_rpmalloc_heap_cache_adopt_deferred(heap, 0);
-		span = _rpmalloc_heap_thread_cache_extract(heap, span_count);
+		_rp_malloc_heap_cache_adopt_deferred(heap, 0);
+		span = _rp_malloc_heap_thread_cache_extract(heap, span_count);
 	}
 	return span;
 }
 
 static span_t*
-_rpmalloc_heap_reserved_extract(heap_t* heap, size_t span_count) {
+_rp_malloc_heap_reserved_extract(heap_t* heap, size_t span_count) {
 	if (heap->spans_reserved >= span_count)
-		return _rpmalloc_span_map(heap, span_count);
+		return _rp_malloc_span_map(heap, span_count);
 	return 0;
 }
 
 //! Extract a span from the global cache
 static span_t*
-_rpmalloc_heap_global_cache_extract(heap_t* heap, size_t span_count) {
+_rp_malloc_heap_global_cache_extract(heap_t* heap, size_t span_count) {
 #if ENABLE_GLOBAL_CACHE
 #if ENABLE_THREAD_CACHE
 	span_cache_t* span_cache;
@@ -1796,18 +1796,18 @@ _rpmalloc_heap_global_cache_extract(heap_t* heap, size_t span_count) {
 		span_cache = (span_cache_t*)(heap->span_large_cache + (span_count - 2));
 		wanted_count = THREAD_SPAN_LARGE_CACHE_TRANSFER;
 	}
-	span_cache->count = _rpmalloc_global_cache_extract_spans(span_cache->span, span_count, wanted_count);
+	span_cache->count = _rp_malloc_global_cache_extract_spans(span_cache->span, span_count, wanted_count);
 	if (span_cache->count) {
-		_rpmalloc_stat_add64(&heap->global_to_thread, span_count * span_cache->count * _memory_span_size);
-		_rpmalloc_stat_add(&heap->span_use[span_count - 1].spans_from_global, span_cache->count);
+		_rp_malloc_stat_add64(&heap->global_to_thread, span_count * span_cache->count * _memory_span_size);
+		_rp_malloc_stat_add(&heap->span_use[span_count - 1].spans_from_global, span_cache->count);
 		return span_cache->span[--span_cache->count];
 	}
 #else
 	span_t* span = 0;
-	size_t count = _rpmalloc_global_cache_extract_spans(&span, span_count, 1);
+	size_t count = _rp_malloc_global_cache_extract_spans(&span, span_count, 1);
 	if (count) {
-		_rpmalloc_stat_add64(&heap->global_to_thread, span_count * count * _memory_span_size);
-		_rpmalloc_stat_add(&heap->span_use[span_count - 1].spans_from_global, count);
+		_rp_malloc_stat_add64(&heap->global_to_thread, span_count * count * _memory_span_size);
+		_rp_malloc_stat_add(&heap->span_use[span_count - 1].spans_from_global, count);
 		return span;
 	}
 #endif
@@ -1818,7 +1818,7 @@ _rpmalloc_heap_global_cache_extract(heap_t* heap, size_t span_count) {
 }
 
 static void
-_rpmalloc_inc_span_statistics(heap_t* heap, size_t span_count, uint32_t class_idx) {
+_rp_malloc_inc_span_statistics(heap_t* heap, size_t span_count, uint32_t class_idx) {
 	(void)sizeof(heap);
 	(void)sizeof(span_count);
 	(void)sizeof(class_idx);
@@ -1827,19 +1827,19 @@ _rpmalloc_inc_span_statistics(heap_t* heap, size_t span_count, uint32_t class_id
 	uint32_t current_count = (uint32_t)atomic_incr32(&heap->span_use[idx].current);
 	if (current_count > (uint32_t)atomic_load32(&heap->span_use[idx].high))
 		atomic_store32(&heap->span_use[idx].high, (int32_t)current_count);
-	_rpmalloc_stat_add_peak(&heap->size_class_use[class_idx].spans_current, 1, heap->size_class_use[class_idx].spans_peak);
+	_rp_malloc_stat_add_peak(&heap->size_class_use[class_idx].spans_current, 1, heap->size_class_use[class_idx].spans_peak);
 #endif
 }
 
 //! Get a span from one of the cache levels (thread cache, reserved, global cache) or fallback to mapping more memory
 static span_t*
-_rpmalloc_heap_extract_new_span(heap_t* heap, heap_size_class_t* heap_size_class, size_t span_count, uint32_t class_idx) {
+_rp_malloc_heap_extract_new_span(heap_t* heap, heap_size_class_t* heap_size_class, size_t span_count, uint32_t class_idx) {
 	span_t* span;
 #if ENABLE_THREAD_CACHE
 	if (heap_size_class && heap_size_class->cache) {
 		span = heap_size_class->cache;
 		heap_size_class->cache = (heap->span_cache.count ? heap->span_cache.span[--heap->span_cache.count] : 0);
-		_rpmalloc_inc_span_statistics(heap, span_count, class_idx);
+		_rp_malloc_inc_span_statistics(heap, span_count, class_idx);
 		return span;
 	}
 #endif
@@ -1850,42 +1850,42 @@ _rpmalloc_heap_extract_new_span(heap_t* heap, heap_size_class_t* heap_size_class
 	if (limit_span_count > LARGE_CLASS_COUNT)
 		limit_span_count = LARGE_CLASS_COUNT;
 	do {
-		span = _rpmalloc_heap_thread_cache_extract(heap, span_count);
+		span = _rp_malloc_heap_thread_cache_extract(heap, span_count);
 		if (EXPECTED(span != 0)) {
-			_rpmalloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
-			_rpmalloc_inc_span_statistics(heap, span_count, class_idx);
+			_rp_malloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
+			_rp_malloc_inc_span_statistics(heap, span_count, class_idx);
 			return span;
 		}
-		span = _rpmalloc_heap_thread_cache_deferred_extract(heap, span_count);
+		span = _rp_malloc_heap_thread_cache_deferred_extract(heap, span_count);
 		if (EXPECTED(span != 0)) {
-			_rpmalloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
-			_rpmalloc_inc_span_statistics(heap, span_count, class_idx);
+			_rp_malloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
+			_rp_malloc_inc_span_statistics(heap, span_count, class_idx);
 			return span;
 		}
-		span = _rpmalloc_heap_global_cache_extract(heap, span_count);
+		span = _rp_malloc_heap_global_cache_extract(heap, span_count);
 		if (EXPECTED(span != 0)) {
-			_rpmalloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
-			_rpmalloc_inc_span_statistics(heap, span_count, class_idx);
+			_rp_malloc_stat_inc(&heap->size_class_use[class_idx].spans_from_cache);
+			_rp_malloc_inc_span_statistics(heap, span_count, class_idx);
 			return span;
 		}
-		span = _rpmalloc_heap_reserved_extract(heap, span_count);
+		span = _rp_malloc_heap_reserved_extract(heap, span_count);
 		if (EXPECTED(span != 0)) {
-			_rpmalloc_stat_inc(&heap->size_class_use[class_idx].spans_from_reserved);
-			_rpmalloc_inc_span_statistics(heap, span_count, class_idx);
+			_rp_malloc_stat_inc(&heap->size_class_use[class_idx].spans_from_reserved);
+			_rp_malloc_inc_span_statistics(heap, span_count, class_idx);
 			return span;
 		}
 		++span_count;
 	} while (span_count <= limit_span_count);
 	//Final fallback, map in more virtual memory
-	span = _rpmalloc_span_map(heap, base_span_count);
-	_rpmalloc_inc_span_statistics(heap, base_span_count, class_idx);
-	_rpmalloc_stat_inc(&heap->size_class_use[class_idx].spans_map_calls);
+	span = _rp_malloc_span_map(heap, base_span_count);
+	_rp_malloc_inc_span_statistics(heap, base_span_count, class_idx);
+	_rp_malloc_stat_inc(&heap->size_class_use[class_idx].spans_map_calls);
 	return span;
 }
 
 static void
-_rpmalloc_heap_initialize(heap_t* heap) {
-	_rpmalloc_memset_const(heap, 0, sizeof(heap_t));
+_rp_malloc_heap_initialize(heap_t* heap) {
+	_rp_malloc_memset_const(heap, 0, sizeof(heap_t));
 	//Get a new heap ID
 	heap->id = 1 + atomic_incr32(&_memory_heap_id);
 
@@ -1896,9 +1896,9 @@ _rpmalloc_heap_initialize(heap_t* heap) {
 }
 
 static void
-_rpmalloc_heap_orphan(heap_t* heap, int first_class) {
+_rp_malloc_heap_orphan(heap_t* heap, int first_class) {
 	heap->owner_thread = (uintptr_t)-1;
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	heap_t** heap_list = (first_class ? &_memory_first_class_orphan_heaps : &_memory_orphan_heaps);
 #else
 	(void)sizeof(first_class);
@@ -1910,7 +1910,7 @@ _rpmalloc_heap_orphan(heap_t* heap, int first_class) {
 
 //! Allocate a new heap from newly mapped memory pages
 static heap_t*
-_rpmalloc_heap_allocate_new(void) {
+_rp_malloc_heap_allocate_new(void) {
 	// Map in pages for a 16 heaps. If page size is greater than required size for this, map a page and
 	// use first part for heaps and remaining part for spans for allocations. Adds a lot of complexity,
 	// but saves a lot of memory on systems where page size > 64 spans (4MiB)
@@ -1923,7 +1923,7 @@ _rpmalloc_heap_allocate_new(void) {
 	span_t* span = 0;
 	// If there are global reserved spans, use these first
 	if (_memory_global_reserve_count >= heap_span_count) {
-		span = _rpmalloc_global_get_reserved_spans(heap_span_count);
+		span = _rp_malloc_global_get_reserved_spans(heap_span_count);
 	}
 	if (!span) {
 		if (_memory_page_size > block_size) {
@@ -1939,18 +1939,18 @@ _rpmalloc_heap_allocate_new(void) {
 		}
 
 		size_t align_offset = 0;
-		span = (span_t*)_rpmalloc_mmap(block_size, &align_offset);
+		span = (span_t*)_rp_malloc_mmap(block_size, &align_offset);
 		if (!span)
 			return 0;
 
 		// Master span will contain the heaps
-		_rpmalloc_stat_inc(&_master_spans);
-		_rpmalloc_span_initialize(span, span_count, heap_span_count, align_offset);
+		_rp_malloc_stat_inc(&_master_spans);
+		_rp_malloc_span_initialize(span, span_count, heap_span_count, align_offset);
 	}
 
 	size_t remain_size = _memory_span_size - sizeof(span_t);
 	heap_t* heap = (heap_t*)pointer_offset(span, sizeof(span_t));
-	_rpmalloc_heap_initialize(heap);
+	_rp_malloc_heap_initialize(heap);
 
 	// Put extra heaps as orphans
 	size_t num_heaps = remain_size / aligned_heap_size;
@@ -1959,9 +1959,9 @@ _rpmalloc_heap_allocate_new(void) {
 	atomic_store32(&heap->child_count, (int32_t)num_heaps - 1);
 	heap_t* extra_heap = (heap_t*)pointer_offset(heap, aligned_heap_size);
 	while (num_heaps > 1) {
-		_rpmalloc_heap_initialize(extra_heap);
+		_rp_malloc_heap_initialize(extra_heap);
 		extra_heap->master_heap = heap;
-		_rpmalloc_heap_orphan(extra_heap, 1);
+		_rp_malloc_heap_orphan(extra_heap, 1);
 		extra_heap = (heap_t*)pointer_offset(extra_heap, aligned_heap_size);
 		--num_heaps;
 	}
@@ -1971,13 +1971,13 @@ _rpmalloc_heap_allocate_new(void) {
 		size_t remain_count = span_count - heap_span_count;
 		size_t reserve_count = (remain_count > _memory_heap_reserve_count ? _memory_heap_reserve_count : remain_count);
 		span_t* remain_span = (span_t*)pointer_offset(span, heap_span_count * _memory_span_size);
-		_rpmalloc_heap_set_reserved_spans(heap, span, remain_span, reserve_count);
+		_rp_malloc_heap_set_reserved_spans(heap, span, remain_span, reserve_count);
 
 		if (remain_count > reserve_count) {
 			// Set to global reserved spans
 			remain_span = (span_t*)pointer_offset(remain_span, reserve_count * _memory_span_size);
 			reserve_count = remain_count - reserve_count;
-			_rpmalloc_global_set_reserved_spans(span, remain_span, reserve_count);
+			_rp_malloc_global_set_reserved_spans(span, remain_span, reserve_count);
 		}
 	}
 
@@ -1985,7 +1985,7 @@ _rpmalloc_heap_allocate_new(void) {
 }
 
 static heap_t*
-_rpmalloc_heap_extract_orphan(heap_t** heap_list) {
+_rp_malloc_heap_extract_orphan(heap_t** heap_list) {
 	heap_t* heap = *heap_list;
 	*heap_list = (heap ? heap->next_orphan : 0);
 	return heap;
@@ -1993,31 +1993,31 @@ _rpmalloc_heap_extract_orphan(heap_t** heap_list) {
 
 //! Allocate a new heap, potentially reusing a previously orphaned heap
 static heap_t*
-_rpmalloc_heap_allocate(int first_class) {
+_rp_malloc_heap_allocate(int first_class) {
 	heap_t* heap = 0;
 	while (!atomic_cas32_acquire(&_memory_global_lock, 1, 0))
-		_rpmalloc_spin();
+		_rp_malloc_spin();
 	if (first_class == 0)
-		heap = _rpmalloc_heap_extract_orphan(&_memory_orphan_heaps);
-#if RPMALLOC_FIRST_CLASS_HEAPS
+		heap = _rp_malloc_heap_extract_orphan(&_memory_orphan_heaps);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	if (!heap)
-		heap = _rpmalloc_heap_extract_orphan(&_memory_first_class_orphan_heaps);
+		heap = _rp_malloc_heap_extract_orphan(&_memory_first_class_orphan_heaps);
 #endif
 	if (!heap)
-		heap = _rpmalloc_heap_allocate_new();
+		heap = _rp_malloc_heap_allocate_new();
 	atomic_store32_release(&_memory_global_lock, 0);
 	if (heap)
-		_rpmalloc_heap_cache_adopt_deferred(heap, 0);
+		_rp_malloc_heap_cache_adopt_deferred(heap, 0);
 	return heap;
 }
 
 static void
-_rpmalloc_heap_release(void* heapptr, int first_class, int release_cache) {
+_rp_malloc_heap_release(void* heapptr, int first_class, int release_cache) {
 	heap_t* heap = (heap_t*)heapptr;
 	if (!heap)
 		return;
 	//Release thread cache spans back to global cache
-	_rpmalloc_heap_cache_adopt_deferred(heap, 0);
+	_rp_malloc_heap_cache_adopt_deferred(heap, 0);
 	if (release_cache  || heap->finalize) {
 #if ENABLE_THREAD_CACHE
 		for (size_t iclass = 0; iclass < LARGE_CLASS_COUNT; ++iclass) {
@@ -2031,15 +2031,15 @@ _rpmalloc_heap_release(void* heapptr, int first_class, int release_cache) {
 #if ENABLE_GLOBAL_CACHE
 			if (heap->finalize) {
 				for (size_t ispan = 0; ispan < span_cache->count; ++ispan)
-					_rpmalloc_span_unmap(span_cache->span[ispan]);
+					_rp_malloc_span_unmap(span_cache->span[ispan]);
 			} else {
-				_rpmalloc_stat_add64(&heap->thread_to_global, span_cache->count * (iclass + 1) * _memory_span_size);
-				_rpmalloc_stat_add(&heap->span_use[iclass].spans_to_global, span_cache->count);
-				_rpmalloc_global_cache_insert_spans(span_cache->span, iclass + 1, span_cache->count);
+				_rp_malloc_stat_add64(&heap->thread_to_global, span_cache->count * (iclass + 1) * _memory_span_size);
+				_rp_malloc_stat_add(&heap->span_use[iclass].spans_to_global, span_cache->count);
+				_rp_malloc_global_cache_insert_spans(span_cache->span, iclass + 1, span_cache->count);
 			}
 #else
 			for (size_t ispan = 0; ispan < span_cache->count; ++ispan)
-				_rpmalloc_span_unmap(span_cache->span[ispan]);
+				_rp_malloc_span_unmap(span_cache->span[ispan]);
 #endif
 			span_cache->count = 0;
 		}
@@ -2051,61 +2051,61 @@ _rpmalloc_heap_release(void* heapptr, int first_class, int release_cache) {
 
 #if ENABLE_STATISTICS
 	atomic_decr32(&_memory_active_heaps);
-	rpmalloc_assert(atomic_load32(&_memory_active_heaps) >= 0, "Still active heaps during finalization");
+	rp_malloc_assert(atomic_load32(&_memory_active_heaps) >= 0, "Still active heaps during finalization");
 #endif
 
 	// If we are forcibly terminating with _exit the state of the
 	// lock atomic is unknown and it's best to just go ahead and exit
-	if (get_thread_id() != _rpmalloc_main_thread_id) {
+	if (get_thread_id() != _rp_malloc_main_thread_id) {
 		while (!atomic_cas32_acquire(&_memory_global_lock, 1, 0))
-			_rpmalloc_spin();
+			_rp_malloc_spin();
 	}
-	_rpmalloc_heap_orphan(heap, first_class);
+	_rp_malloc_heap_orphan(heap, first_class);
 	atomic_store32_release(&_memory_global_lock, 0);
 }
 
 static void
-_rpmalloc_heap_release_raw(void* heapptr, int release_cache) {
-	_rpmalloc_heap_release(heapptr, 0, release_cache);
+_rp_malloc_heap_release_raw(void* heapptr, int release_cache) {
+	_rp_malloc_heap_release(heapptr, 0, release_cache);
 }
 
 static void
-_rpmalloc_heap_release_raw_fc(void* heapptr) {
-	_rpmalloc_heap_release_raw(heapptr, 1);
+_rp_malloc_heap_release_raw_fc(void* heapptr) {
+	_rp_malloc_heap_release_raw(heapptr, 1);
 }
 
 static void
-_rpmalloc_heap_finalize(heap_t* heap) {
+_rp_malloc_heap_finalize(heap_t* heap) {
 	if (heap->spans_reserved) {
-		span_t* span = _rpmalloc_span_map(heap, heap->spans_reserved);
-		_rpmalloc_span_unmap(span);
+		span_t* span = _rp_malloc_span_map(heap, heap->spans_reserved);
+		_rp_malloc_span_unmap(span);
 		heap->spans_reserved = 0;
 	}
 
-	_rpmalloc_heap_cache_adopt_deferred(heap, 0);
+	_rp_malloc_heap_cache_adopt_deferred(heap, 0);
 
 	for (size_t iclass = 0; iclass < SIZE_CLASS_COUNT; ++iclass) {
 		if (heap->size_class[iclass].cache)
-			_rpmalloc_span_unmap(heap->size_class[iclass].cache);
+			_rp_malloc_span_unmap(heap->size_class[iclass].cache);
 		heap->size_class[iclass].cache = 0;
 		span_t* span = heap->size_class[iclass].partial_span;
 		while (span) {
 			span_t* next = span->next;
-			_rpmalloc_span_finalize(heap, iclass, span, &heap->size_class[iclass].partial_span);
+			_rp_malloc_span_finalize(heap, iclass, span, &heap->size_class[iclass].partial_span);
 			span = next;
 		}
 		// If class still has a free list it must be a full span
 		if (heap->size_class[iclass].free_list) {
 			span_t* class_span = (span_t*)((uintptr_t)heap->size_class[iclass].free_list & _memory_span_mask);
 			span_t** list = 0;
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 			list = &heap->full_span[iclass];
 #endif
 			--heap->full_span_count;
-			if (!_rpmalloc_span_finalize(heap, iclass, class_span, list)) {
+			if (!_rp_malloc_span_finalize(heap, iclass, class_span, list)) {
 				if (list)
-					_rpmalloc_span_double_link_list_remove(list, class_span);
-				_rpmalloc_span_double_link_list_add(&heap->size_class[iclass].partial_span, class_span);
+					_rp_malloc_span_double_link_list_remove(list, class_span);
+				_rp_malloc_span_double_link_list_add(&heap->size_class[iclass].partial_span, class_span);
 			}
 		}
 	}
@@ -2118,11 +2118,11 @@ _rpmalloc_heap_finalize(heap_t* heap) {
 		else
 			span_cache = (span_cache_t*)(heap->span_large_cache + (iclass - 1));
 		for (size_t ispan = 0; ispan < span_cache->count; ++ispan)
-			_rpmalloc_span_unmap(span_cache->span[ispan]);
+			_rp_malloc_span_unmap(span_cache->span[ispan]);
 		span_cache->count = 0;
 	}
 #endif
-	rpmalloc_assert(!atomic_load_ptr(&heap->span_free_deferred), "Heaps still active during finalization");
+	rp_malloc_assert(!atomic_load_ptr(&heap->span_free_deferred), "Heaps still active during finalization");
 }
 
 
@@ -2142,12 +2142,12 @@ free_list_pop(void** list) {
 
 //! Allocate a small/medium sized memory block from the given heap
 static void*
-_rpmalloc_allocate_from_heap_fallback(heap_t* heap, heap_size_class_t* heap_size_class, uint32_t class_idx) {
+_rp_malloc_allocate_from_heap_fallback(heap_t* heap, heap_size_class_t* heap_size_class, uint32_t class_idx) {
 	span_t* span = heap_size_class->partial_span;
-	rpmalloc_assume(heap != 0);
+	rp_malloc_assume(heap != 0);
 	if (EXPECTED(span != 0)) {
-		rpmalloc_assert(span->block_count == _memory_size_class[span->size_class].block_count, "Span block count corrupted");
-		rpmalloc_assert(!_rpmalloc_span_is_fully_utilized(span), "Internal failure");
+		rp_malloc_assert(span->block_count == _memory_size_class[span->size_class].block_count, "Span block count corrupted");
+		rp_malloc_assert(!_rp_malloc_span_is_fully_utilized(span), "Internal failure");
 		void* block;
 		if (span->free_list) {
 			//Span local free list is not empty, swap to size class free list
@@ -2161,31 +2161,31 @@ _rpmalloc_allocate_from_heap_fallback(heap_t* heap, heap_size_class_t* heap_size
 				(void*)((uintptr_t)block_start & ~(_memory_page_size - 1)), block_start,
 				span->block_count - span->free_list_limit, span->block_size);
 		}
-		rpmalloc_assert(span->free_list_limit <= span->block_count, "Span block count corrupted");
+		rp_malloc_assert(span->free_list_limit <= span->block_count, "Span block count corrupted");
 		span->used_count = span->free_list_limit;
 
 		//Swap in deferred free list if present
 		if (atomic_load_ptr(&span->free_list_deferred))
-			_rpmalloc_span_extract_free_list_deferred(span);
+			_rp_malloc_span_extract_free_list_deferred(span);
 
 		//If span is still not fully utilized keep it in partial list and early return block
-		if (!_rpmalloc_span_is_fully_utilized(span))
+		if (!_rp_malloc_span_is_fully_utilized(span))
 			return block;
 
 		//The span is fully utilized, unlink from partial list and add to fully utilized list
-		_rpmalloc_span_double_link_list_pop_head(&heap_size_class->partial_span, span);
-#if RPMALLOC_FIRST_CLASS_HEAPS
-		_rpmalloc_span_double_link_list_add(&heap->full_span[class_idx], span);
+		_rp_malloc_span_double_link_list_pop_head(&heap_size_class->partial_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+		_rp_malloc_span_double_link_list_add(&heap->full_span[class_idx], span);
 #endif
 		++heap->full_span_count;
 		return block;
 	}
 
 	//Find a span in one of the cache levels
-	span = _rpmalloc_heap_extract_new_span(heap, heap_size_class, 1, class_idx);
+	span = _rp_malloc_heap_extract_new_span(heap, heap_size_class, 1, class_idx);
 	if (EXPECTED(span != 0)) {
 		//Mark span as owned by this heap and set base data, return first block
-		return _rpmalloc_span_initialize_new(heap, heap_size_class, span, class_idx);
+		return _rp_malloc_span_initialize_new(heap, heap_size_class, span, class_idx);
 	}
 
 	return 0;
@@ -2193,35 +2193,35 @@ _rpmalloc_allocate_from_heap_fallback(heap_t* heap, heap_size_class_t* heap_size
 
 //! Allocate a small sized memory block from the given heap
 static void*
-_rpmalloc_allocate_small(heap_t* heap, size_t size) {
-	rpmalloc_assert(heap, "No thread heap");
+_rp_malloc_allocate_small(heap_t* heap, size_t size) {
+	rp_malloc_assert(heap, "No thread heap");
 	//Small sizes have unique size classes
 	const uint32_t class_idx = (uint32_t)((size + (SMALL_GRANULARITY - 1)) >> SMALL_GRANULARITY_SHIFT);
 	heap_size_class_t* heap_size_class = heap->size_class + class_idx;
-	_rpmalloc_stat_inc_alloc(heap, class_idx);
+	_rp_malloc_stat_inc_alloc(heap, class_idx);
 	if (EXPECTED(heap_size_class->free_list != 0))
 		return free_list_pop(&heap_size_class->free_list);
-	return _rpmalloc_allocate_from_heap_fallback(heap, heap_size_class, class_idx);
+	return _rp_malloc_allocate_from_heap_fallback(heap, heap_size_class, class_idx);
 }
 
 //! Allocate a medium sized memory block from the given heap
 static void*
-_rpmalloc_allocate_medium(heap_t* heap, size_t size) {
-	rpmalloc_assert(heap, "No thread heap");
+_rp_malloc_allocate_medium(heap_t* heap, size_t size) {
+	rp_malloc_assert(heap, "No thread heap");
 	//Calculate the size class index and do a dependent lookup of the final class index (in case of merged classes)
 	const uint32_t base_idx = (uint32_t)(SMALL_CLASS_COUNT + ((size - (SMALL_SIZE_LIMIT + 1)) >> MEDIUM_GRANULARITY_SHIFT));
 	const uint32_t class_idx = _memory_size_class[base_idx].class_idx;
 	heap_size_class_t* heap_size_class = heap->size_class + class_idx;
-	_rpmalloc_stat_inc_alloc(heap, class_idx);
+	_rp_malloc_stat_inc_alloc(heap, class_idx);
 	if (EXPECTED(heap_size_class->free_list != 0))
 		return free_list_pop(&heap_size_class->free_list);
-	return _rpmalloc_allocate_from_heap_fallback(heap, heap_size_class, class_idx);
+	return _rp_malloc_allocate_from_heap_fallback(heap, heap_size_class, class_idx);
 }
 
 //! Allocate a large sized memory block from the given heap
 static void*
-_rpmalloc_allocate_large(heap_t* heap, size_t size) {
-	rpmalloc_assert(heap, "No thread heap");
+_rp_malloc_allocate_large(heap_t* heap, size_t size) {
+	rp_malloc_assert(heap, "No thread heap");
 	//Calculate number of needed max sized spans (including header)
 	//Since this function is never called if size > LARGE_SIZE_LIMIT
 	//the span_count is guaranteed to be <= LARGE_CLASS_COUNT
@@ -2231,17 +2231,17 @@ _rpmalloc_allocate_large(heap_t* heap, size_t size) {
 		++span_count;
 
 	//Find a span in one of the cache levels
-	span_t* span = _rpmalloc_heap_extract_new_span(heap, 0, span_count, SIZE_CLASS_LARGE);
+	span_t* span = _rp_malloc_heap_extract_new_span(heap, 0, span_count, SIZE_CLASS_LARGE);
 	if (!span)
 		return span;
 
 	//Mark span as owned by this heap and set base data
-	rpmalloc_assert(span->span_count >= span_count, "Internal failure");
+	rp_malloc_assert(span->span_count >= span_count, "Internal failure");
 	span->size_class = SIZE_CLASS_LARGE;
 	span->heap = heap;
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
-	_rpmalloc_span_double_link_list_add(&heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+	_rp_malloc_span_double_link_list_add(&heap->large_huge_span, span);
 #endif
 	++heap->full_span_count;
 
@@ -2250,15 +2250,15 @@ _rpmalloc_allocate_large(heap_t* heap, size_t size) {
 
 //! Allocate a huge block by mapping memory pages directly
 static void*
-_rpmalloc_allocate_huge(heap_t* heap, size_t size) {
-	rpmalloc_assert(heap, "No thread heap");
-	_rpmalloc_heap_cache_adopt_deferred(heap, 0);
+_rp_malloc_allocate_huge(heap_t* heap, size_t size) {
+	rp_malloc_assert(heap, "No thread heap");
+	_rp_malloc_heap_cache_adopt_deferred(heap, 0);
 	size += SPAN_HEADER_SIZE;
 	size_t num_pages = size >> _memory_page_size_shift;
 	if (size & (_memory_page_size - 1))
 		++num_pages;
 	size_t align_offset = 0;
-	span_t* span = (span_t*)_rpmalloc_mmap(num_pages * _memory_page_size, &align_offset);
+	span_t* span = (span_t*)_rp_malloc_mmap(num_pages * _memory_page_size, &align_offset);
 	if (!span)
 		return span;
 
@@ -2267,10 +2267,10 @@ _rpmalloc_allocate_huge(heap_t* heap, size_t size) {
 	span->span_count = (uint32_t)num_pages;
 	span->align_offset = (uint32_t)align_offset;
 	span->heap = heap;
-	_rpmalloc_stat_add_peak(&_huge_pages_current, num_pages, _huge_pages_peak);
+	_rp_malloc_stat_add_peak(&_huge_pages_current, num_pages, _huge_pages_peak);
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
-	_rpmalloc_span_double_link_list_add(&heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+	_rp_malloc_span_double_link_list_add(&heap->large_huge_span, span);
 #endif
 	++heap->full_span_count;
 
@@ -2279,21 +2279,21 @@ _rpmalloc_allocate_huge(heap_t* heap, size_t size) {
 
 //! Allocate a block of the given size
 static void*
-_rpmalloc_allocate(heap_t* heap, size_t size) {
-	_rpmalloc_stat_add64(&_allocation_counter, 1);
+_rp_malloc_allocate(heap_t* heap, size_t size) {
+	_rp_malloc_stat_add64(&_allocation_counter, 1);
 	if (EXPECTED(size <= SMALL_SIZE_LIMIT))
-		return _rpmalloc_allocate_small(heap, size);
+		return _rp_malloc_allocate_small(heap, size);
 	else if (size <= _memory_medium_size_limit)
-		return _rpmalloc_allocate_medium(heap, size);
+		return _rp_malloc_allocate_medium(heap, size);
 	else if (size <= LARGE_SIZE_LIMIT)
-		return _rpmalloc_allocate_large(heap, size);
-	return _rpmalloc_allocate_huge(heap, size);
+		return _rp_malloc_allocate_large(heap, size);
+	return _rp_malloc_allocate_huge(heap, size);
 }
 
 static void*
-_rpmalloc_aligned_allocate(heap_t* heap, size_t alignment, size_t size) {
+_rp_malloc_aligned_allocate(heap_t* heap, size_t alignment, size_t size) {
 	if (alignment <= SMALL_GRANULARITY)
-		return _rpmalloc_allocate(heap, size);
+		return _rp_malloc_allocate(heap, size);
 
 #if ENABLE_VALIDATE_ARGS
 	if ((size + alignment) < size) {
@@ -2311,15 +2311,15 @@ _rpmalloc_aligned_allocate(heap_t* heap, size_t alignment, size_t size) {
 		// and size aligned to span header size multiples is less than size + alignment,
 		// then use natural alignment of blocks to provide alignment
 		size_t multiple_size = size ? (size + (SPAN_HEADER_SIZE - 1)) & ~(uintptr_t)(SPAN_HEADER_SIZE - 1) : SPAN_HEADER_SIZE;
-		rpmalloc_assert(!(multiple_size % SPAN_HEADER_SIZE), "Failed alignment calculation");
+		rp_malloc_assert(!(multiple_size % SPAN_HEADER_SIZE), "Failed alignment calculation");
 		if (multiple_size <= (size + alignment))
-			return _rpmalloc_allocate(heap, multiple_size);
+			return _rp_malloc_allocate(heap, multiple_size);
 	}
 
 	void* ptr = 0;
 	size_t align_mask = alignment - 1;
 	if (alignment <= _memory_page_size) {
-		ptr = _rpmalloc_allocate(heap, size + alignment);
+		ptr = _rp_malloc_allocate(heap, size + alignment);
 		if ((uintptr_t)ptr & align_mask) {
 			ptr = (void*)(((uintptr_t)ptr & ~(uintptr_t)align_mask) + alignment);
 			//Mark as having aligned blocks
@@ -2369,7 +2369,7 @@ retry:
 	align_offset = 0;
 	mapped_size = num_pages * _memory_page_size;
 
-	span = (span_t*)_rpmalloc_mmap(mapped_size, &align_offset);
+	span = (span_t*)_rp_malloc_mmap(mapped_size, &align_offset);
 	if (!span) {
 		errno = ENOMEM;
 		return 0;
@@ -2382,7 +2382,7 @@ retry:
 	if (((size_t)pointer_diff(ptr, span) >= _memory_span_size) ||
 	    (pointer_offset(ptr, size) > pointer_offset(span, mapped_size)) ||
 	    (((uintptr_t)ptr & _memory_span_mask) != (uintptr_t)span)) {
-		_rpmalloc_unmap(span, mapped_size, align_offset, mapped_size);
+		_rp_malloc_unmap(span, mapped_size, align_offset, mapped_size);
 		++num_pages;
 		if (num_pages > limit_pages) {
 			errno = EINVAL;
@@ -2396,14 +2396,14 @@ retry:
 	span->span_count = (uint32_t)num_pages;
 	span->align_offset = (uint32_t)align_offset;
 	span->heap = heap;
-	_rpmalloc_stat_add_peak(&_huge_pages_current, num_pages, _huge_pages_peak);
+	_rp_malloc_stat_add_peak(&_huge_pages_current, num_pages, _huge_pages_peak);
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
-	_rpmalloc_span_double_link_list_add(&heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+	_rp_malloc_span_double_link_list_add(&heap->large_huge_span, span);
 #endif
 	++heap->full_span_count;
 
-	_rpmalloc_stat_add64(&_allocation_counter, 1);
+	_rp_malloc_stat_add64(&_allocation_counter, 1);
 
 	return ptr;
 }
@@ -2417,16 +2417,16 @@ retry:
 
 //! Deallocate the given small/medium memory block in the current thread local heap
 static void
-_rpmalloc_deallocate_direct_small_or_medium(span_t* span, void* block) {
+_rp_malloc_deallocate_direct_small_or_medium(span_t* span, void* block) {
 	heap_t* heap = span->heap;
-	rpmalloc_assert(heap->owner_thread == get_thread_id() || !heap->owner_thread || heap->finalize, "Internal failure");
+	rp_malloc_assert(heap->owner_thread == get_thread_id() || !heap->owner_thread || heap->finalize, "Internal failure");
 	//Add block to free list
-	if (UNEXPECTED(_rpmalloc_span_is_fully_utilized(span))) {
+	if (UNEXPECTED(_rp_malloc_span_is_fully_utilized(span))) {
 		span->used_count = span->block_count;
-#if RPMALLOC_FIRST_CLASS_HEAPS
-		_rpmalloc_span_double_link_list_remove(&heap->full_span[span->size_class], span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+		_rp_malloc_span_double_link_list_remove(&heap->full_span[span->size_class], span);
 #endif
-		_rpmalloc_span_double_link_list_add(&heap->size_class[span->size_class].partial_span, span);
+		_rp_malloc_span_double_link_list_add(&heap->size_class[span->size_class].partial_span, span);
 		--heap->full_span_count;
 	}
 	*((void**)block) = span->free_list;
@@ -2443,15 +2443,15 @@ _rpmalloc_deallocate_direct_small_or_medium(span_t* span, void* block) {
 			} while (free_list == INVALID_POINTER);
 			atomic_store_ptr_release(&span->free_list_deferred, free_list);
 		}
-		_rpmalloc_span_double_link_list_remove(&heap->size_class[span->size_class].partial_span, span);
-		_rpmalloc_span_release_to_cache(heap, span);
+		_rp_malloc_span_double_link_list_remove(&heap->size_class[span->size_class].partial_span, span);
+		_rp_malloc_span_release_to_cache(heap, span);
 	}
 }
 
 static void
-_rpmalloc_deallocate_defer_free_span(heap_t* heap, span_t* span) {
+_rp_malloc_deallocate_defer_free_span(heap_t* heap, span_t* span) {
 	if (span->size_class != SIZE_CLASS_HUGE)
-		_rpmalloc_stat_inc(&heap->span_use[span->span_count - 1].spans_deferred);
+		_rp_malloc_stat_inc(&heap->span_use[span->span_count - 1].spans_deferred);
 	//This list does not need ABA protection, no mutable side state
 	do {
 		span->free_list = (void*)atomic_load_ptr(&heap->span_free_deferred);
@@ -2460,7 +2460,7 @@ _rpmalloc_deallocate_defer_free_span(heap_t* heap, span_t* span) {
 
 //! Put the block in the deferred free list of the owning span
 static void
-_rpmalloc_deallocate_defer_small_or_medium(span_t* span, void* block) {
+_rp_malloc_deallocate_defer_small_or_medium(span_t* span, void* block) {
 	// The memory ordering here is a bit tricky, to avoid having to ABA protect
 	// the deferred free list to avoid desynchronization of list and list size
 	// we need to have acquire semantics on successful CAS of the pointer to
@@ -2477,13 +2477,13 @@ _rpmalloc_deallocate_defer_small_or_medium(span_t* span, void* block) {
 		// Span was completely freed by this block. Due to the INVALID_POINTER spin lock
 		// no other thread can reach this state simultaneously on this span.
 		// Safe to move to owner heap deferred cache
-		_rpmalloc_deallocate_defer_free_span(span->heap, span);
+		_rp_malloc_deallocate_defer_free_span(span->heap, span);
 	}
 }
 
 static void
-_rpmalloc_deallocate_small_or_medium(span_t* span, void* p) {
-	_rpmalloc_stat_inc_free(span->heap, span->size_class);
+_rp_malloc_deallocate_small_or_medium(span_t* span, void* p) {
+	_rp_malloc_stat_inc_free(span->heap, span->size_class);
 	if (span->flags & SPAN_FLAG_ALIGNED_BLOCKS) {
 		//Realign pointer to block start
 		void* blocks_start = pointer_offset(span, SPAN_HEADER_SIZE);
@@ -2491,37 +2491,37 @@ _rpmalloc_deallocate_small_or_medium(span_t* span, void* p) {
 		p = pointer_offset(p, -(int32_t)(block_offset % span->block_size));
 	}
 	//Check if block belongs to this heap or if deallocation should be deferred
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	int defer = (span->heap->owner_thread && (span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #else
 	int defer = ((span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #endif
 	if (!defer)
-		_rpmalloc_deallocate_direct_small_or_medium(span, p);
+		_rp_malloc_deallocate_direct_small_or_medium(span, p);
 	else
-		_rpmalloc_deallocate_defer_small_or_medium(span, p);
+		_rp_malloc_deallocate_defer_small_or_medium(span, p);
 }
 
 //! Deallocate the given large memory block to the current heap
 static void
-_rpmalloc_deallocate_large(span_t* span) {
-	rpmalloc_assert(span->size_class == SIZE_CLASS_LARGE, "Bad span size class");
-	rpmalloc_assert(!(span->flags & SPAN_FLAG_MASTER) || !(span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
-	rpmalloc_assert((span->flags & SPAN_FLAG_MASTER) || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+_rp_malloc_deallocate_large(span_t* span) {
+	rp_malloc_assert(span->size_class == SIZE_CLASS_LARGE, "Bad span size class");
+	rp_malloc_assert(!(span->flags & SPAN_FLAG_MASTER) || !(span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
+	rp_malloc_assert((span->flags & SPAN_FLAG_MASTER) || (span->flags & SPAN_FLAG_SUBSPAN), "Span flag corrupted");
 	//We must always defer (unless finalizing) if from another heap since we cannot touch the list or counters of another heap
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	int defer = (span->heap->owner_thread && (span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #else
 	int defer = ((span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #endif
 	if (defer) {
-		_rpmalloc_deallocate_defer_free_span(span->heap, span);
+		_rp_malloc_deallocate_defer_free_span(span->heap, span);
 		return;
 	}
-	rpmalloc_assert(span->heap->full_span_count, "Heap span counter corrupted");
+	rp_malloc_assert(span->heap->full_span_count, "Heap span counter corrupted");
 	--span->heap->full_span_count;
-#if RPMALLOC_FIRST_CLASS_HEAPS
-	_rpmalloc_span_double_link_list_remove(&span->heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+	_rp_malloc_span_double_link_list_remove(&span->heap->large_huge_span, span);
 #endif
 #if ENABLE_ADAPTIVE_THREAD_CACHE || ENABLE_STATISTICS
 	//Decrease counter
@@ -2529,7 +2529,7 @@ _rpmalloc_deallocate_large(span_t* span) {
 	atomic_decr32(&span->heap->span_use[idx].current);
 #endif
 	heap_t* heap = span->heap;
-	rpmalloc_assert(heap, "No thread heap");
+	rp_malloc_assert(heap, "No thread heap");
 #if ENABLE_THREAD_CACHE
 	const int set_as_reserved = ((span->span_count > 1) && (heap->span_cache.count == 0) && !heap->finalize && !heap->spans_reserved);
 #else
@@ -2543,55 +2543,55 @@ _rpmalloc_deallocate_large(span_t* span) {
 		} else { //SPAN_FLAG_SUBSPAN
 			span_t* master = (span_t*)pointer_offset(span, -(intptr_t)((size_t)span->offset_from_master * _memory_span_size));
 			heap->span_reserve_master = master;
-			rpmalloc_assert(master->flags & SPAN_FLAG_MASTER, "Span flag corrupted");
-			rpmalloc_assert(atomic_load32(&master->remaining_spans) >= (int32_t)span->span_count, "Master span count corrupted");
+			rp_malloc_assert(master->flags & SPAN_FLAG_MASTER, "Span flag corrupted");
+			rp_malloc_assert(atomic_load32(&master->remaining_spans) >= (int32_t)span->span_count, "Master span count corrupted");
 		}
-		_rpmalloc_stat_inc(&heap->span_use[idx].spans_to_reserved);
+		_rp_malloc_stat_inc(&heap->span_use[idx].spans_to_reserved);
 	} else {
 		//Insert into cache list
-		_rpmalloc_heap_cache_insert(heap, span);
+		_rp_malloc_heap_cache_insert(heap, span);
 	}
 }
 
 //! Deallocate the given huge span
 static void
-_rpmalloc_deallocate_huge(span_t* span) {
-	rpmalloc_assert(span->heap, "No span heap");
-#if RPMALLOC_FIRST_CLASS_HEAPS
+_rp_malloc_deallocate_huge(span_t* span) {
+	rp_malloc_assert(span->heap, "No span heap");
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	int defer = (span->heap->owner_thread && (span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #else
 	int defer = ((span->heap->owner_thread != get_thread_id()) && !span->heap->finalize);
 #endif
 	if (defer) {
-		_rpmalloc_deallocate_defer_free_span(span->heap, span);
+		_rp_malloc_deallocate_defer_free_span(span->heap, span);
 		return;
 	}
-	rpmalloc_assert(span->heap->full_span_count, "Heap span counter corrupted");
+	rp_malloc_assert(span->heap->full_span_count, "Heap span counter corrupted");
 	--span->heap->full_span_count;
-#if RPMALLOC_FIRST_CLASS_HEAPS
-	_rpmalloc_span_double_link_list_remove(&span->heap->large_huge_span, span);
+#if RP_MALLOC_FIRST_CLASS_HEAPS
+	_rp_malloc_span_double_link_list_remove(&span->heap->large_huge_span, span);
 #endif
 
 	//Oversized allocation, page count is stored in span_count
 	size_t num_pages = span->span_count;
-	_rpmalloc_unmap(span, num_pages * _memory_page_size, span->align_offset, num_pages * _memory_page_size);
-	_rpmalloc_stat_sub(&_huge_pages_current, num_pages);
+	_rp_malloc_unmap(span, num_pages * _memory_page_size, span->align_offset, num_pages * _memory_page_size);
+	_rp_malloc_stat_sub(&_huge_pages_current, num_pages);
 }
 
 //! Deallocate the given block
 static void
-_rpmalloc_deallocate(void* p) {
-	_rpmalloc_stat_add64(&_deallocation_counter, 1);
+_rp_malloc_deallocate(void* p) {
+	_rp_malloc_stat_add64(&_deallocation_counter, 1);
 	//Grab the span (always at start of span, using span alignment)
 	span_t* span = (span_t*)((uintptr_t)p & _memory_span_mask);
 	if (UNEXPECTED(!span))
 		return;
 	if (EXPECTED(span->size_class < SIZE_CLASS_COUNT))
-		_rpmalloc_deallocate_small_or_medium(span, p);
+		_rp_malloc_deallocate_small_or_medium(span, p);
 	else if (span->size_class == SIZE_CLASS_LARGE)
-		_rpmalloc_deallocate_large(span);
+		_rp_malloc_deallocate_large(span);
 	else
-		_rpmalloc_deallocate_huge(span);
+		_rp_malloc_deallocate_huge(span);
 }
 
 ////////////
@@ -2601,17 +2601,17 @@ _rpmalloc_deallocate(void* p) {
 //////
 
 static size_t
-_rpmalloc_usable_size(void* p);
+_rp_malloc_usable_size(void* p);
 
 //! Reallocate the given block to the given size
 static void*
-_rpmalloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigned int flags) {
+_rp_malloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigned int flags) {
 	if (p) {
 		//Grab the span using guaranteed span alignment
 		span_t* span = (span_t*)((uintptr_t)p & _memory_span_mask);
 		if (EXPECTED(span->size_class < SIZE_CLASS_COUNT)) {
 			//Small/medium sized block
-			rpmalloc_assert(span->span_count == 1, "Span counter corrupted");
+			rp_malloc_assert(span->span_count == 1, "Span counter corrupted");
 			void* blocks_start = pointer_offset(span, SPAN_HEADER_SIZE);
 			uint32_t block_offset = (uint32_t)pointer_diff(p, blocks_start);
 			uint32_t block_idx = block_offset / span->block_size;
@@ -2620,7 +2620,7 @@ _rpmalloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigne
 				oldsize = (size_t)((ptrdiff_t)span->block_size - pointer_diff(p, block));
 			if ((size_t)span->block_size >= size) {
 				//Still fits in block, never mind trying to save memory, but preserve data if alignment changed
-				if ((p != block) && !(flags & RPMALLOC_NO_PRESERVE))
+				if ((p != block) && !(flags & RP_MALLOC_NO_PRESERVE))
 					memmove(block, p, oldsize);
 				return block;
 			}
@@ -2636,7 +2636,7 @@ _rpmalloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigne
 				oldsize = (current_spans * _memory_span_size) - (size_t)pointer_diff(p, block) - SPAN_HEADER_SIZE;
 			if ((current_spans >= num_spans) && (total_size >= (oldsize / 2))) {
 				//Still fits in block, never mind trying to save memory, but preserve data if alignment changed
-				if ((p != block) && !(flags & RPMALLOC_NO_PRESERVE))
+				if ((p != block) && !(flags & RP_MALLOC_NO_PRESERVE))
 					memmove(block, p, oldsize);
 				return block;
 			}
@@ -2653,7 +2653,7 @@ _rpmalloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigne
 				oldsize = (current_pages * _memory_page_size) - (size_t)pointer_diff(p, block) - SPAN_HEADER_SIZE;
 			if ((current_pages >= num_pages) && (num_pages >= (current_pages / 2))) {
 				//Still fits in block, never mind trying to save memory, but preserve data if alignment changed
-				if ((p != block) && !(flags & RPMALLOC_NO_PRESERVE))
+				if ((p != block) && !(flags & RP_MALLOC_NO_PRESERVE))
 					memmove(block, p, oldsize);
 				return block;
 			}
@@ -2662,44 +2662,44 @@ _rpmalloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsigne
 		oldsize = 0;
 	}
 
-	if (!!(flags & RPMALLOC_GROW_OR_FAIL))
+	if (!!(flags & RP_MALLOC_GROW_OR_FAIL))
 		return 0;
 
 	//Size is greater than block size, need to allocate a new block and deallocate the old
 	//Avoid hysteresis by overallocating if increase is small (below 37%)
 	size_t lower_bound = oldsize + (oldsize >> 2) + (oldsize >> 3);
 	size_t new_size = (size > lower_bound) ? size : ((size > oldsize) ? lower_bound : size);
-	void* block = _rpmalloc_allocate(heap, new_size);
+	void* block = _rp_malloc_allocate(heap, new_size);
 	if (p && block) {
-		if (!(flags & RPMALLOC_NO_PRESERVE))
+		if (!(flags & RP_MALLOC_NO_PRESERVE))
 			memcpy(block, p, oldsize < new_size ? oldsize : new_size);
-		_rpmalloc_deallocate(p);
+		_rp_malloc_deallocate(p);
 	}
 
 	return block;
 }
 
 static void*
-_rpmalloc_aligned_reallocate(heap_t* heap, void* ptr, size_t alignment, size_t size, size_t oldsize,
+_rp_malloc_aligned_reallocate(heap_t* heap, void* ptr, size_t alignment, size_t size, size_t oldsize,
                            unsigned int flags) {
 	if (alignment <= SMALL_GRANULARITY)
-		return _rpmalloc_reallocate(heap, ptr, size, oldsize, flags);
+		return _rp_malloc_reallocate(heap, ptr, size, oldsize, flags);
 
-	int no_alloc = !!(flags & RPMALLOC_GROW_OR_FAIL);
-	size_t usablesize = (ptr ? _rpmalloc_usable_size(ptr) : 0);
+	int no_alloc = !!(flags & RP_MALLOC_GROW_OR_FAIL);
+	size_t usablesize = (ptr ? _rp_malloc_usable_size(ptr) : 0);
 	if ((usablesize >= size) && !((uintptr_t)ptr & (alignment - 1))) {
 		if (no_alloc || (size >= (usablesize / 2)))
 			return ptr;
 	}
 	// Aligned alloc marks span as having aligned blocks
-	void* block = (!no_alloc ? _rpmalloc_aligned_allocate(heap, alignment, size) : 0);
+	void* block = (!no_alloc ? _rp_malloc_aligned_allocate(heap, alignment, size) : 0);
 	if (EXPECTED(block != 0)) {
-		if (!(flags & RPMALLOC_NO_PRESERVE) && ptr) {
+		if (!(flags & RP_MALLOC_NO_PRESERVE) && ptr) {
 			if (!oldsize)
 				oldsize = usablesize;
 			memcpy(block, ptr, oldsize < size ? oldsize : size);
 		}
-		_rpmalloc_deallocate(ptr);
+		_rp_malloc_deallocate(ptr);
 	}
 	return block;
 }
@@ -2713,7 +2713,7 @@ _rpmalloc_aligned_reallocate(heap_t* heap, void* ptr, size_t alignment, size_t s
 
 //! Get the usable size of the given block
 static size_t
-_rpmalloc_usable_size(void* p) {
+_rp_malloc_usable_size(void* p) {
 	//Grab the span using guaranteed span alignment
 	span_t* span = (span_t*)((uintptr_t)p & _memory_span_mask);
 	if (span->size_class < SIZE_CLASS_COUNT) {
@@ -2733,7 +2733,7 @@ _rpmalloc_usable_size(void* p) {
 
 //! Adjust and optimize the size class properties for the given class
 static void
-_rpmalloc_adjust_size_class(size_t iclass) {
+_rp_malloc_adjust_size_class(size_t iclass) {
 	size_t block_size = _memory_size_class[iclass].block_size;
 	size_t block_count = (_memory_span_size - SPAN_HEADER_SIZE) / block_size;
 
@@ -2747,7 +2747,7 @@ _rpmalloc_adjust_size_class(size_t iclass) {
 			--prevclass;
 			//A class can be merged if number of pages and number of blocks are equal
 			if (_memory_size_class[prevclass].block_count == _memory_size_class[iclass].block_count)
-				_rpmalloc_memcpy_const(_memory_size_class + prevclass, _memory_size_class + iclass, sizeof(_memory_size_class[iclass]));
+				_rp_malloc_memcpy_const(_memory_size_class + prevclass, _memory_size_class + iclass, sizeof(_memory_size_class[iclass]));
 			else
 				break;
 		}
@@ -2756,30 +2756,30 @@ _rpmalloc_adjust_size_class(size_t iclass) {
 
 //! Initialize the allocator and setup global data
 extern inline int
-rpmalloc_initialize(void) {
-	if (_rpmalloc_initialized) {
-		rpmalloc_thread_initialize();
+rp_malloc_initialize(void) {
+	if (_rp_malloc_initialized) {
+		rp_malloc_thread_initialize();
 		return 0;
 	}
-	return rpmalloc_initialize_config(0);
+	return rp_malloc_initialize_config(0);
 }
 
 int
-rpmalloc_initialize_config(const rpmalloc_config_t* config) {
-	if (_rpmalloc_initialized) {
-		rpmalloc_thread_initialize();
+rp_malloc_initialize_config(const rp_malloc_config_t* config) {
+	if (_rp_malloc_initialized) {
+		rp_malloc_thread_initialize();
 		return 0;
 	}
-	_rpmalloc_initialized = 1;
+	_rp_malloc_initialized = 1;
 
 	if (config)
-		memcpy(&_memory_config, config, sizeof(rpmalloc_config_t));
+		memcpy(&_memory_config, config, sizeof(rp_malloc_config_t));
 	else
-		_rpmalloc_memset_const(&_memory_config, 0, sizeof(rpmalloc_config_t));
+		_rp_malloc_memset_const(&_memory_config, 0, sizeof(rp_malloc_config_t));
 
 	if (!_memory_config.memory_map || !_memory_config.memory_unmap) {
-		_memory_config.memory_map = _rpmalloc_mmap_os;
-		_memory_config.memory_unmap = _rpmalloc_unmap_os;
+		_memory_config.memory_map = _rp_malloc_mmap_os;
+		_memory_config.memory_unmap = _rp_malloc_unmap_os;
 	}
 
 #if PLATFORM_WINDOWS
@@ -2791,7 +2791,7 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 	_memory_map_granularity = (size_t)sysconf(_SC_PAGESIZE);
 #endif
 
-#if RPMALLOC_CONFIGURABLE
+#if RP_MALLOC_CONFIGURABLE
 	_memory_page_size = _memory_config.page_size;
 #else
 	_memory_page_size = 0;
@@ -2834,7 +2834,7 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 					nsize --;
 					for (size_t csize = sizes[nsize]; nsize >= 0 && csize; --nsize, csize = sizes[nsize]) {
 						//! Unlikely, but as a precaution..
-						rpmalloc_assert(!(csize & (csize -1)) && !(csize % 1024), "Invalid page size");
+						rp_malloc_assert(!(csize & (csize -1)) && !(csize % 1024), "Invalid page size");
 						if (defsize < csize) {
 							_memory_page_size = csize;
 							break;
@@ -2904,7 +2904,7 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 	}
 	_memory_page_size = ((size_t)1 << _memory_page_size_shift);
 
-#if RPMALLOC_CONFIGURABLE
+#if RP_MALLOC_CONFIGURABLE
 	if (!_memory_config.span_size) {
 		_memory_span_size = _memory_default_span_size;
 		_memory_span_size_shift = _memory_default_span_size_shift;
@@ -2936,21 +2936,21 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 	_memory_config.enable_huge_pages = _memory_huge_pages;
 
 #if ((defined(__APPLE__) || defined(__HAIKU__)) && ENABLE_PRELOAD) || defined(__TINYC__)
-	if (pthread_key_create(&_memory_thread_heap, _rpmalloc_heap_release_raw_fc))
+	if (pthread_key_create(&_memory_thread_heap, _rp_malloc_heap_release_raw_fc))
 		return -1;
 #endif
 #if defined(_WIN32) && (!defined(BUILD_DYNAMIC_LINK) || !BUILD_DYNAMIC_LINK)
-	fls_key = FlsAlloc(&_rpmalloc_thread_destructor);
+	fls_key = FlsAlloc(&_rp_malloc_thread_destructor);
 #endif
 
 	//Setup all small and medium size classes
 	size_t iclass = 0;
 	_memory_size_class[iclass].block_size = SMALL_GRANULARITY;
-	_rpmalloc_adjust_size_class(iclass);
+	_rp_malloc_adjust_size_class(iclass);
 	for (iclass = 1; iclass < SMALL_CLASS_COUNT; ++iclass) {
 		size_t size = iclass * SMALL_GRANULARITY;
 		_memory_size_class[iclass].block_size = (uint32_t)size;
-		_rpmalloc_adjust_size_class(iclass);
+		_rp_malloc_adjust_size_class(iclass);
 	}
 	//At least two blocks per span, then fall back to large allocations
 	_memory_medium_size_limit = (_memory_span_size - SPAN_HEADER_SIZE) >> 1;
@@ -2963,11 +2963,11 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 			break;
 		}
 		_memory_size_class[SMALL_CLASS_COUNT + iclass].block_size = (uint32_t)size;
-		_rpmalloc_adjust_size_class(SMALL_CLASS_COUNT + iclass);
+		_rp_malloc_adjust_size_class(SMALL_CLASS_COUNT + iclass);
 	}
 
 	_memory_orphan_heaps = 0;
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	_memory_first_class_orphan_heaps = 0;
 #endif
 #if ENABLE_STATISTICS
@@ -2984,18 +2984,18 @@ rpmalloc_initialize_config(const rpmalloc_config_t* config) {
 	memset(_memory_heaps, 0, sizeof(_memory_heaps));
 	atomic_store32_release(&_memory_global_lock, 0);
 
-	rpmalloc_linker_reference();
+	rp_malloc_linker_reference();
 
 	//Initialize this thread
-	rpmalloc_thread_initialize();
+	rp_malloc_thread_initialize();
 	return 0;
 }
 
 //! Finalize the allocator
 void
-rpmalloc_finalize(void) {
-	rpmalloc_thread_finalize(1);
-	//rpmalloc_dump_statistics(stdout);
+rp_malloc_finalize(void) {
+	rp_malloc_thread_finalize(1);
+	//rp_malloc_dump_statistics(stdout);
 
 	if (_memory_global_reserve) {
 		atomic_add32(&_memory_global_reserve_master->remaining_spans, -(int32_t)_memory_global_reserve_count);
@@ -3011,7 +3011,7 @@ rpmalloc_finalize(void) {
 		while (heap) {
 			heap_t* next_heap = heap->next_heap;
 			heap->finalize = 1;
-			_rpmalloc_heap_global_finalize(heap);
+			_rp_malloc_heap_global_finalize(heap);
 			heap = next_heap;
 		}
 	}
@@ -3019,7 +3019,7 @@ rpmalloc_finalize(void) {
 #if ENABLE_GLOBAL_CACHE
 	//Free global caches
 	for (size_t iclass = 0; iclass < LARGE_CLASS_COUNT; ++iclass)
-		_rpmalloc_global_cache_finalize(&_memory_span_cache[iclass]);
+		_rp_malloc_global_cache_finalize(&_memory_span_cache[iclass]);
 #endif
 
 #if (defined(__APPLE__) || defined(__HAIKU__)) && ENABLE_PRELOAD
@@ -3031,20 +3031,20 @@ rpmalloc_finalize(void) {
 #endif
 #if ENABLE_STATISTICS
 	//If you hit these asserts you probably have memory leaks (perhaps global scope data doing dynamic allocations) or double frees in your code
-	rpmalloc_assert(atomic_load32(&_mapped_pages) == 0, "Memory leak detected");
-	rpmalloc_assert(atomic_load32(&_mapped_pages_os) == 0, "Memory leak detected");
+	rp_malloc_assert(atomic_load32(&_mapped_pages) == 0, "Memory leak detected");
+	rp_malloc_assert(atomic_load32(&_mapped_pages_os) == 0, "Memory leak detected");
 #endif
 
-	_rpmalloc_initialized = 0;
+	_rp_malloc_initialized = 0;
 }
 
 //! Initialize thread, assign heap
 extern inline void
-rpmalloc_thread_initialize(void) {
+rp_malloc_thread_initialize(void) {
 	if (!get_thread_heap_raw()) {
-		heap_t* heap = _rpmalloc_heap_allocate(0);
+		heap_t* heap = _rp_malloc_heap_allocate(0);
 		if (heap) {
-			_rpmalloc_stat_inc(&_memory_active_heaps);
+			_rp_malloc_stat_inc(&_memory_active_heaps);
 			set_thread_heap(heap);
 #if defined(_WIN32) && (!defined(BUILD_DYNAMIC_LINK) || !BUILD_DYNAMIC_LINK)
 			FlsSetValue(fls_key, heap);
@@ -3055,10 +3055,10 @@ rpmalloc_thread_initialize(void) {
 
 //! Finalize thread, orphan heap
 void
-rpmalloc_thread_finalize(int release_caches) {
+rp_malloc_thread_finalize(int release_caches) {
 	heap_t* heap = get_thread_heap_raw();
 	if (heap)
-		_rpmalloc_heap_release_raw(heap, release_caches);
+		_rp_malloc_heap_release_raw(heap, release_caches);
 	set_thread_heap(0);
 #if defined(_WIN32) && (!defined(BUILD_DYNAMIC_LINK) || !BUILD_DYNAMIC_LINK)
 	FlsSetValue(fls_key, 0);
@@ -3066,19 +3066,19 @@ rpmalloc_thread_finalize(int release_caches) {
 }
 
 int
-rpmalloc_is_thread_initialized(void) {
+rp_malloc_is_thread_initialized(void) {
 	return (get_thread_heap_raw() != 0) ? 1 : 0;
 }
 
-const rpmalloc_config_t*
-rpmalloc_config(void) {
+const rp_malloc_config_t*
+rp_malloc_config(void) {
 	return &_memory_config;
 }
 
 // Extern interface
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc(size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc(size_t size) {
 #if ENABLE_VALIDATE_ARGS
 	if (size >= MAX_ALLOC_SIZE) {
 		errno = EINVAL;
@@ -3086,16 +3086,16 @@ rpmalloc(size_t size) {
 	}
 #endif
 	heap_t* heap = get_thread_heap();
-	return _rpmalloc_allocate(heap, size);
+	return _rp_malloc_allocate(heap, size);
 }
 
 extern inline void
-rpfree(void* ptr) {
-	_rpmalloc_deallocate(ptr);
+rp_free(void* ptr) {
+	_rp_malloc_deallocate(ptr);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpcalloc(size_t num, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_calloc(size_t num, size_t size) {
 	size_t total;
 #if ENABLE_VALIDATE_ARGS
 #if PLATFORM_WINDOWS
@@ -3115,14 +3115,14 @@ rpcalloc(size_t num, size_t size) {
 	total = num * size;
 #endif
 	heap_t* heap = get_thread_heap();
-	void* block = _rpmalloc_allocate(heap, total);
+	void* block = _rp_malloc_allocate(heap, total);
 	if (block)
 		memset(block, 0, total);
 	return block;
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rprealloc(void* ptr, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_realloc(void* ptr, size_t size) {
 #if ENABLE_VALIDATE_ARGS
 	if (size >= MAX_ALLOC_SIZE) {
 		errno = EINVAL;
@@ -3130,11 +3130,11 @@ rprealloc(void* ptr, size_t size) {
 	}
 #endif
 	heap_t* heap = get_thread_heap();
-	return _rpmalloc_reallocate(heap, ptr, size, 0, 0);
+	return _rp_malloc_reallocate(heap, ptr, size, 0, 0);
 }
 
-extern RPMALLOC_ALLOCATOR void*
-rpaligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize,
+extern RP_MALLOC_ALLOCATOR void*
+rp_aligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize,
                   unsigned int flags) {
 #if ENABLE_VALIDATE_ARGS
 	if ((size + alignment < size) || (alignment > _memory_page_size)) {
@@ -3143,17 +3143,17 @@ rpaligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize,
 	}
 #endif
 	heap_t* heap = get_thread_heap();
-	return _rpmalloc_aligned_reallocate(heap, ptr, alignment, size, oldsize, flags);
+	return _rp_malloc_aligned_reallocate(heap, ptr, alignment, size, oldsize, flags);
 }
 
-extern RPMALLOC_ALLOCATOR void*
-rpaligned_alloc(size_t alignment, size_t size) {
+extern RP_MALLOC_ALLOCATOR void*
+rp_aligned_alloc(size_t alignment, size_t size) {
 	heap_t* heap = get_thread_heap();
-	return _rpmalloc_aligned_allocate(heap, alignment, size);
+	return _rp_malloc_aligned_allocate(heap, alignment, size);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpaligned_calloc(size_t alignment, size_t num, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_aligned_calloc(size_t alignment, size_t num, size_t size) {
 	size_t total;
 #if ENABLE_VALIDATE_ARGS
 #if PLATFORM_WINDOWS
@@ -3172,38 +3172,38 @@ rpaligned_calloc(size_t alignment, size_t num, size_t size) {
 #else
 	total = num * size;
 #endif
-	void* block = rpaligned_alloc(alignment, total);
+	void* block = rp_aligned_alloc(alignment, total);
 	if (block)
 		memset(block, 0, total);
 	return block;
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmemalign(size_t alignment, size_t size) {
-	return rpaligned_alloc(alignment, size);
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_memalign(size_t alignment, size_t size) {
+	return rp_aligned_alloc(alignment, size);
 }
 
 extern inline int
-rpposix_memalign(void **memptr, size_t alignment, size_t size) {
+rp_posix_memalign(void **memptr, size_t alignment, size_t size) {
 	if (memptr)
-		*memptr = rpaligned_alloc(alignment, size);
+		*memptr = rp_aligned_alloc(alignment, size);
 	else
 		return EINVAL;
 	return *memptr ? 0 : ENOMEM;
 }
 
 extern inline size_t
-rpmalloc_usable_size(void* ptr) {
-	return (ptr ? _rpmalloc_usable_size(ptr) : 0);
+rp_malloc_usable_size(void* ptr) {
+	return (ptr ? _rp_malloc_usable_size(ptr) : 0);
 }
 
 extern inline void
-rpmalloc_thread_collect(void) {
+rp_malloc_thread_collect(void) {
 }
 
 void
-rpmalloc_thread_statistics(rpmalloc_thread_statistics_t* stats) {
-	memset(stats, 0, sizeof(rpmalloc_thread_statistics_t));
+rp_malloc_thread_statistics(rp_malloc_thread_statistics_t* stats) {
+	memset(stats, 0, sizeof(rp_malloc_thread_statistics_t));
 	heap_t* heap = get_thread_heap_raw();
 	if (!heap)
 		return;
@@ -3269,8 +3269,8 @@ rpmalloc_thread_statistics(rpmalloc_thread_statistics_t* stats) {
 }
 
 void
-rpmalloc_global_statistics(rpmalloc_global_statistics_t* stats) {
-	memset(stats, 0, sizeof(rpmalloc_global_statistics_t));
+rp_malloc_global_statistics(rp_malloc_global_statistics_t* stats) {
+	memset(stats, 0, sizeof(rp_malloc_global_statistics_t));
 #if ENABLE_STATISTICS
 	stats->mapped = (size_t)atomic_load32(&_mapped_pages) * _memory_page_size;
 	stats->mapped_peak = (size_t)_mapped_pages_peak * _memory_page_size;
@@ -3283,7 +3283,7 @@ rpmalloc_global_statistics(rpmalloc_global_statistics_t* stats) {
 	for (size_t iclass = 0; iclass < LARGE_CLASS_COUNT; ++iclass) {
 		global_cache_t* cache = &_memory_span_cache[iclass];
 		while (!atomic_cas32_acquire(&cache->lock, 1, 0))
-			_rpmalloc_spin();
+			_rp_malloc_spin();
 		uint32_t count = cache->count;
 #if ENABLE_UNLIMITED_CACHE
 		span_t* current_span = cache->overflow;
@@ -3352,7 +3352,7 @@ _memory_heap_dump_statistics(heap_t* heap, void* file) {
 #endif
 
 void
-rpmalloc_dump_statistics(void* file) {
+rp_malloc_dump_statistics(void* file) {
 #if ENABLE_STATISTICS
 	for (size_t list_idx = 0; list_idx < HEAP_ARRAY_SIZE; ++list_idx) {
 		heap_t* heap = _memory_heaps[list_idx];
@@ -3360,8 +3360,8 @@ rpmalloc_dump_statistics(void* file) {
 			int need_dump = 0;
 			for (size_t iclass = 0; !need_dump && (iclass < SIZE_CLASS_COUNT); ++iclass) {
 				if (!atomic_load32(&heap->size_class_use[iclass].alloc_total)) {
-					rpmalloc_assert(!atomic_load32(&heap->size_class_use[iclass].free_total), "Heap statistics counter mismatch");
-					rpmalloc_assert(!atomic_load32(&heap->size_class_use[iclass].spans_map_calls), "Heap statistics counter mismatch");
+					rp_malloc_assert(!atomic_load32(&heap->size_class_use[iclass].free_total), "Heap statistics counter mismatch");
+					rp_malloc_assert(!atomic_load32(&heap->size_class_use[iclass].spans_map_calls), "Heap statistics counter mismatch");
 					continue;
 				}
 				need_dump = 1;
@@ -3426,56 +3426,56 @@ rpmalloc_dump_statistics(void* file) {
 	(void)sizeof(file);
 }
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 
-extern inline rpmalloc_heap_t*
-rpmalloc_heap_acquire(void) {
+extern inline rp_malloc_heap_t*
+rp_malloc_heap_acquire(void) {
 	// Must be a pristine heap from newly mapped memory pages, or else memory blocks
 	// could already be allocated from the heap which would (wrongly) be released when
-	// heap is cleared with rpmalloc_heap_free_all(). Also heaps guaranteed to be
+	// heap is cleared with rp_malloc_heap_free_all(). Also heaps guaranteed to be
 	// pristine from the dedicated orphan list can be used.
-	heap_t* heap = _rpmalloc_heap_allocate(1);
-	rpmalloc_assume(heap != NULL);
+	heap_t* heap = _rp_malloc_heap_allocate(1);
+	rp_malloc_assume(heap != NULL);
 	heap->owner_thread = 0;
-	_rpmalloc_stat_inc(&_memory_active_heaps);
+	_rp_malloc_stat_inc(&_memory_active_heaps);
 	return heap;
 }
 
 extern inline void
-rpmalloc_heap_release(rpmalloc_heap_t* heap) {
+rp_malloc_heap_release(rp_malloc_heap_t* heap) {
 	if (heap)
-		_rpmalloc_heap_release(heap, 1, 1);
+		_rp_malloc_heap_release(heap, 1, 1);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_alloc(rpmalloc_heap_t* heap, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_alloc(rp_malloc_heap_t* heap, size_t size) {
 #if ENABLE_VALIDATE_ARGS
 	if (size >= MAX_ALLOC_SIZE) {
 		errno = EINVAL;
 		return 0;
 	}
 #endif
-	return _rpmalloc_allocate(heap, size);
+	return _rp_malloc_allocate(heap, size);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_alloc(rpmalloc_heap_t* heap, size_t alignment, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_alloc(rp_malloc_heap_t* heap, size_t alignment, size_t size) {
 #if ENABLE_VALIDATE_ARGS
 	if (size >= MAX_ALLOC_SIZE) {
 		errno = EINVAL;
 		return 0;
 	}
 #endif
-	return _rpmalloc_aligned_allocate(heap, alignment, size);
+	return _rp_malloc_aligned_allocate(heap, alignment, size);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_calloc(rpmalloc_heap_t* heap, size_t num, size_t size) {
-	return rpmalloc_heap_aligned_calloc(heap, 0, num, size);
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_calloc(rp_malloc_heap_t* heap, size_t num, size_t size) {
+	return rp_malloc_heap_aligned_calloc(heap, 0, num, size);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_calloc(rpmalloc_heap_t* heap, size_t alignment, size_t num, size_t size) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_calloc(rp_malloc_heap_t* heap, size_t alignment, size_t num, size_t size) {
 	size_t total;
 #if ENABLE_VALIDATE_ARGS
 #if PLATFORM_WINDOWS
@@ -3494,65 +3494,65 @@ rpmalloc_heap_aligned_calloc(rpmalloc_heap_t* heap, size_t alignment, size_t num
 #else
 	total = num * size;
 #endif
-	void* block = _rpmalloc_aligned_allocate(heap, alignment, total);
+	void* block = _rp_malloc_aligned_allocate(heap, alignment, total);
 	if (block)
 		memset(block, 0, total);
 	return block;
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_realloc(rpmalloc_heap_t* heap, void* ptr, size_t size, unsigned int flags) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_realloc(rp_malloc_heap_t* heap, void* ptr, size_t size, unsigned int flags) {
 #if ENABLE_VALIDATE_ARGS
 	if (size >= MAX_ALLOC_SIZE) {
 		errno = EINVAL;
 		return ptr;
 	}
 #endif
-	return _rpmalloc_reallocate(heap, ptr, size, 0, flags);
+	return _rp_malloc_reallocate(heap, ptr, size, 0, flags);
 }
 
-extern inline RPMALLOC_ALLOCATOR void*
-rpmalloc_heap_aligned_realloc(rpmalloc_heap_t* heap, void* ptr, size_t alignment, size_t size, unsigned int flags) {
+extern inline RP_MALLOC_ALLOCATOR void*
+rp_malloc_heap_aligned_realloc(rp_malloc_heap_t* heap, void* ptr, size_t alignment, size_t size, unsigned int flags) {
 #if ENABLE_VALIDATE_ARGS
 	if ((size + alignment < size) || (alignment > _memory_page_size)) {
 		errno = EINVAL;
 		return 0;
 	}
 #endif
-	return _rpmalloc_aligned_reallocate(heap, ptr, alignment, size, 0, flags);
+	return _rp_malloc_aligned_reallocate(heap, ptr, alignment, size, 0, flags);
 }
 
 extern inline void
-rpmalloc_heap_free(rpmalloc_heap_t* heap, void* ptr) {
+rp_malloc_heap_free(rp_malloc_heap_t* heap, void* ptr) {
 	(void)sizeof(heap);
-	_rpmalloc_deallocate(ptr);
+	_rp_malloc_deallocate(ptr);
 }
 
 extern inline void
-rpmalloc_heap_free_all(rpmalloc_heap_t* heap) {
+rp_malloc_heap_free_all(rp_malloc_heap_t* heap) {
 	span_t* span;
 	span_t* next_span;
 
-	_rpmalloc_heap_cache_adopt_deferred(heap, 0);
+	_rp_malloc_heap_cache_adopt_deferred(heap, 0);
 
 	for (size_t iclass = 0; iclass < SIZE_CLASS_COUNT; ++iclass) {
 		span = heap->size_class[iclass].partial_span;
 		while (span) {
 			next_span = span->next;
-			_rpmalloc_heap_cache_insert(heap, span);
+			_rp_malloc_heap_cache_insert(heap, span);
 			span = next_span;
 		}
 		heap->size_class[iclass].partial_span = 0;
 		span = heap->full_span[iclass];
 		while (span) {
 			next_span = span->next;
-			_rpmalloc_heap_cache_insert(heap, span);
+			_rp_malloc_heap_cache_insert(heap, span);
 			span = next_span;
 		}
 
 		span = heap->size_class[iclass].cache;
 		if (span)
-			_rpmalloc_heap_cache_insert(heap, span);
+			_rp_malloc_heap_cache_insert(heap, span);
 		heap->size_class[iclass].cache = 0;
 	}
 	memset(heap->size_class, 0, sizeof(heap->size_class));
@@ -3562,9 +3562,9 @@ rpmalloc_heap_free_all(rpmalloc_heap_t* heap) {
 	while (span) {
 		next_span = span->next;
 		if (UNEXPECTED(span->size_class == SIZE_CLASS_HUGE))
-			_rpmalloc_deallocate_huge(span);
+			_rp_malloc_deallocate_huge(span);
 		else
-			_rpmalloc_heap_cache_insert(heap, span);
+			_rp_malloc_heap_cache_insert(heap, span);
 		span = next_span;
 	}
 	heap->large_huge_span = 0;
@@ -3580,12 +3580,12 @@ rpmalloc_heap_free_all(rpmalloc_heap_t* heap) {
 		if (!span_cache->count)
 			continue;
 #if ENABLE_GLOBAL_CACHE
-		_rpmalloc_stat_add64(&heap->thread_to_global, span_cache->count * (iclass + 1) * _memory_span_size);
-		_rpmalloc_stat_add(&heap->span_use[iclass].spans_to_global, span_cache->count);
-		_rpmalloc_global_cache_insert_spans(span_cache->span, iclass + 1, span_cache->count);
+		_rp_malloc_stat_add64(&heap->thread_to_global, span_cache->count * (iclass + 1) * _memory_span_size);
+		_rp_malloc_stat_add(&heap->span_use[iclass].spans_to_global, span_cache->count);
+		_rp_malloc_global_cache_insert_spans(span_cache->span, iclass + 1, span_cache->count);
 #else
 		for (size_t ispan = 0; ispan < span_cache->count; ++ispan)
-			_rpmalloc_span_unmap(span_cache->span[ispan]);
+			_rp_malloc_span_unmap(span_cache->span[ispan]);
 #endif
 		span_cache->count = 0;
 	}
@@ -3603,17 +3603,17 @@ rpmalloc_heap_free_all(rpmalloc_heap_t* heap) {
 }
 
 extern inline void
-rpmalloc_heap_thread_set_current(rpmalloc_heap_t* heap) {
+rp_malloc_heap_thread_set_current(rp_malloc_heap_t* heap) {
 	heap_t* prev_heap = get_thread_heap_raw();
 	if (prev_heap != heap) {
 		set_thread_heap(heap);
 		if (prev_heap)
-			rpmalloc_heap_release(prev_heap);
+			rp_malloc_heap_release(prev_heap);
 	}
 }
 
-extern inline rpmalloc_heap_t*
-rpmalloc_get_heap_for_ptr(void* ptr)
+extern inline rp_malloc_heap_t*
+rp_malloc_get_heap_for_ptr(void* ptr)
 {
 	//Grab the span, and then the heap from the span
 	span_t* span = (span_t*)((uintptr_t)ptr & _memory_span_mask);
@@ -3633,6 +3633,6 @@ rpmalloc_get_heap_for_ptr(void* ptr)
 #endif
 
 void
-rpmalloc_linker_reference(void) {
-	(void)sizeof(_rpmalloc_initialized);
+rp_malloc_linker_reference(void) {
+	(void)sizeof(_rp_malloc_initialized);
 }

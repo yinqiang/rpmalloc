@@ -2,7 +2,7 @@
 #ifdef __cplusplus
 
 #include <new>
-#include <rpmalloc.h>
+#include <rp_malloc.h>
 
 #ifndef __CRTDECL
 #define __CRTDECL
@@ -10,34 +10,34 @@
 
 extern void __CRTDECL
 operator delete(void* p) noexcept {
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void __CRTDECL
 operator delete[](void* p) noexcept {
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void* __CRTDECL
 operator new(std::size_t size) noexcept(false) {
-	return rpmalloc(size);
+	return rp_malloc(size);
 }
 
 extern void* __CRTDECL
 operator new[](std::size_t size) noexcept(false) {
-	return rpmalloc(size);
+	return rp_malloc(size);
 }
 
 extern void* __CRTDECL
 operator new(std::size_t size, const std::nothrow_t& tag) noexcept {
 	(void)sizeof(tag);
-	return rpmalloc(size);
+	return rp_malloc(size);
 }
 
 extern void* __CRTDECL
 operator new[](std::size_t size, const std::nothrow_t& tag) noexcept {
 	(void)sizeof(tag);
-	return rpmalloc(size);
+	return rp_malloc(size);
 }
 
 #if (__cplusplus >= 201402L || _MSC_VER >= 1916)
@@ -45,13 +45,13 @@ operator new[](std::size_t size, const std::nothrow_t& tag) noexcept {
 extern void __CRTDECL
 operator delete(void* p, std::size_t size) noexcept {
 	(void)sizeof(size);
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void __CRTDECL
 operator delete[](void* p, std::size_t size) noexcept {
 	(void)sizeof(size);
-	rpfree(p);
+	rp_free(p);
 }
 
 #endif
@@ -61,49 +61,49 @@ operator delete[](void* p, std::size_t size) noexcept {
 extern void __CRTDECL
 operator delete(void* p, std::align_val_t align) noexcept {
 	(void)sizeof(align);
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void __CRTDECL
 operator delete[](void* p, std::align_val_t align) noexcept {
 	(void)sizeof(align);
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void __CRTDECL
 operator delete(void* p, std::size_t size, std::align_val_t align) noexcept {
 	(void)sizeof(size);
 	(void)sizeof(align);
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void __CRTDECL
 operator delete[](void* p, std::size_t size, std::align_val_t align) noexcept {
 	(void)sizeof(size);
 	(void)sizeof(align);
-	rpfree(p);
+	rp_free(p);
 }
 
 extern void* __CRTDECL
 operator new(std::size_t size, std::align_val_t align) noexcept(false) {
-	return rpaligned_alloc(static_cast<size_t>(align), size);
+	return rp_aligned_alloc(static_cast<size_t>(align), size);
 }
 
 extern void* __CRTDECL
 operator new[](std::size_t size, std::align_val_t align) noexcept(false) {
-	return rpaligned_alloc(static_cast<size_t>(align), size);
+	return rp_aligned_alloc(static_cast<size_t>(align), size);
 }
 
 extern void* __CRTDECL
 operator new(std::size_t size, std::align_val_t align, const std::nothrow_t& tag) noexcept {
 	(void)sizeof(tag);
-	return rpaligned_alloc(static_cast<size_t>(align), size);
+	return rp_aligned_alloc(static_cast<size_t>(align), size);
 }
 
 extern void* __CRTDECL
 operator new[](std::size_t size, std::align_val_t align, const std::nothrow_t& tag) noexcept {
 	(void)sizeof(tag);
-	return rpaligned_alloc(static_cast<size_t>(align), size);
+	return rp_aligned_alloc(static_cast<size_t>(align), size);
 }
 
 #endif

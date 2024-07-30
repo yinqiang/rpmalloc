@@ -14,7 +14,7 @@
 #pragma GCC diagnostic ignored "-Wunused-result"
 #endif
 
-#include <rpmalloc.h>
+#include <rp_malloc.h>
 #include <thread.h>
 #include <test.h>
 
@@ -51,7 +51,7 @@ test_fail_cb(const char* reason, const char* file, int line) {
 
 static void
 defer_free_thread(void *arg) {
-	rpfree(arg);
+	rp_free(arg);
 }
 
 static int
@@ -65,92 +65,92 @@ test_alloc(void) {
 	unsigned int datasize[7] = { 473, 39, 195, 24, 73, 376, 245 };
 	size_t wanted_usable_size;
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	//Query the small granularity
-	void* zero_alloc = rpmalloc(0);
-	size_t small_granularity = rpmalloc_usable_size(zero_alloc);
-	rpfree(zero_alloc);
+	void* zero_alloc = rp_malloc(0);
+	size_t small_granularity = rp_malloc_usable_size(zero_alloc);
+	rp_free(zero_alloc);
 
 	for (id = 0; id < 20000; ++id)
 		data[id] = (char)(id % 139 + id % 17);
 
 	//Verify that blocks are 16 byte size aligned
-	void* testptr = rpmalloc(16);
-	if (rpmalloc_usable_size(testptr) != 16)
+	void* testptr = rp_malloc(16);
+	if (rp_malloc_usable_size(testptr) != 16)
 		return test_fail("Bad base alloc usable size");
-	rpfree(testptr);
-	testptr = rpmalloc(32);
-	if (rpmalloc_usable_size(testptr) != 32)
+	rp_free(testptr);
+	testptr = rp_malloc(32);
+	if (rp_malloc_usable_size(testptr) != 32)
 		return test_fail("Bad base alloc usable size");
-	rpfree(testptr);
-	testptr = rpmalloc(128);
-	if (rpmalloc_usable_size(testptr) != 128)
+	rp_free(testptr);
+	testptr = rp_malloc(128);
+	if (rp_malloc_usable_size(testptr) != 128)
 		return test_fail("Bad base alloc usable size");
-	rpfree(testptr);
+	rp_free(testptr);
 	for (iloop = 0; iloop <= 1024; ++iloop) {
-		testptr = rpmalloc(iloop);
+		testptr = rp_malloc(iloop);
 		wanted_usable_size = iloop ? small_granularity * ((iloop + (small_granularity - 1)) / small_granularity) : small_granularity;
-		if (rpmalloc_usable_size(testptr) != wanted_usable_size) {
-			printf("For %u wanted %zu got %zu\n", iloop, wanted_usable_size, rpmalloc_usable_size(testptr));
+		if (rp_malloc_usable_size(testptr) != wanted_usable_size) {
+			printf("For %u wanted %zu got %zu\n", iloop, wanted_usable_size, rp_malloc_usable_size(testptr));
 			return test_fail("Bad base alloc usable size");
 		}
-		rpfree(testptr);
+		rp_free(testptr);
 	}
 
 	//Verify medium block sizes (until class merging kicks in)
-	unsigned int medium_size_limit = (unsigned int)(rpmalloc_config()->span_size / 2);
+	unsigned int medium_size_limit = (unsigned int)(rp_malloc_config()->span_size / 2);
 	unsigned int check_size_limit = 1024 + 512;
 	while ((medium_size_limit / check_size_limit) != (medium_size_limit / (check_size_limit + 512)))
 		check_size_limit += 512;
 	for (iloop = 1025; iloop <= check_size_limit; ++iloop) {
-		testptr = rpmalloc(iloop);
+		testptr = rp_malloc(iloop);
 		wanted_usable_size = 512 * ((iloop / 512) + ((iloop % 512) ? 1 : 0));
-		if (rpmalloc_usable_size(testptr) != wanted_usable_size)
+		if (rp_malloc_usable_size(testptr) != wanted_usable_size)
 			return test_fail("Bad medium alloc usable size");
-		rpfree(testptr);
+		rp_free(testptr);
 	}
 
 	//Large reallocation test
-	testptr = rpmalloc(253000);
-	testptr = rprealloc(testptr, 151);
+	testptr = rp_malloc(253000);
+	testptr = rp_realloc(testptr, 151);
 	wanted_usable_size = (small_granularity * ((151 + (small_granularity - 1)) / small_granularity));
-	if (rpmalloc_usable_size(testptr) != wanted_usable_size)
+	if (rp_malloc_usable_size(testptr) != wanted_usable_size)
 		return test_fail("Bad usable size");
-	if (rpmalloc_usable_size(pointer_offset(testptr, 16)) != (wanted_usable_size - 16))
+	if (rp_malloc_usable_size(pointer_offset(testptr, 16)) != (wanted_usable_size - 16))
 		return test_fail("Bad offset usable size");
-	rpfree(testptr);
+	rp_free(testptr);
 
 	//Reallocation tests
 	for (iloop = 1; iloop < 24; ++iloop) {
 		size_t size = 37 * iloop;
-		testptr = rpmalloc(size);
+		testptr = rp_malloc(size);
 		*((uintptr_t*)testptr) = 0x12345678;
 		wanted_usable_size = small_granularity * ((size / small_granularity) + ((size % small_granularity) ? 1 : 0));
-		if (rpmalloc_usable_size(testptr) != wanted_usable_size)
+		if (rp_malloc_usable_size(testptr) != wanted_usable_size)
 			return test_fail("Bad usable size (alloc)");
-		testptr = rprealloc(testptr, size + 16);
-		if (rpmalloc_usable_size(testptr) < (wanted_usable_size + 16))
+		testptr = rp_realloc(testptr, size + 16);
+		if (rp_malloc_usable_size(testptr) < (wanted_usable_size + 16))
 			return test_fail("Bad usable size (realloc)");
 		if (*((uintptr_t*)testptr) != 0x12345678)
 			return test_fail("Data not preserved on realloc");
-		rpfree(testptr);
+		rp_free(testptr);
 
-		testptr = rpaligned_alloc(128, size);
+		testptr = rp_aligned_alloc(128, size);
 		*((uintptr_t*)testptr) = 0x12345678;
 		wanted_usable_size = small_granularity * ((size / small_granularity) + ((size % small_granularity) ? 1 : 0));
-		if (rpmalloc_usable_size(testptr) < wanted_usable_size)
+		if (rp_malloc_usable_size(testptr) < wanted_usable_size)
 			return test_fail("Bad usable size (aligned alloc)");
-		if (rpmalloc_usable_size(testptr) > (wanted_usable_size + 128))
+		if (rp_malloc_usable_size(testptr) > (wanted_usable_size + 128))
 			return test_fail("Bad usable size (aligned alloc)");
-		testptr = rpaligned_realloc(testptr, 128, size + 32, 0, 0);
-		if (rpmalloc_usable_size(testptr) < (wanted_usable_size + 32))
+		testptr = rp_aligned_realloc(testptr, 128, size + 32, 0, 0);
+		if (rp_malloc_usable_size(testptr) < (wanted_usable_size + 32))
 			return test_fail("Bad usable size (aligned realloc)");
 		if (*((uintptr_t*)testptr) != 0x12345678)
 			return test_fail("Data not preserved on realloc");
-		if (rpaligned_realloc(testptr, 128, size * 1024 * 4, 0, RPMALLOC_GROW_OR_FAIL))
+		if (rp_aligned_realloc(testptr, 128, size * 1024 * 4, 0, RP_MALLOC_GROW_OR_FAIL))
 			return test_fail("Realloc with grow-or-fail did not fail as expected");
-		void* unaligned = rprealloc(testptr, size);
+		void* unaligned = rp_realloc(testptr, size);
 		if (unaligned != testptr) {
 			ptrdiff_t diff = pointer_diff(testptr, unaligned);
 			if (diff < 0)
@@ -158,24 +158,24 @@ test_alloc(void) {
 			if (diff >= 128)
 				return test_fail("Bad realloc behaviour");
 		}
-		rpfree(testptr);
+		rp_free(testptr);
 	}
 
 	static size_t alignment[5] = { 0, 32, 64, 128, 256 };
 	for (iloop = 0; iloop < 5; ++iloop) {
 		for (ipass = 0; ipass < 128 * 1024; ++ipass) {
 			size_t this_alignment = alignment[iloop];
-			char* baseptr = rpaligned_alloc(this_alignment, ipass);
+			char* baseptr = rp_aligned_alloc(this_alignment, ipass);
 			if (this_alignment && ((uintptr_t)baseptr & (this_alignment - 1)))
 				return test_fail("Alignment failed");
-			rpfree(baseptr);
+			rp_free(baseptr);
 		}
 	}
 	for (iloop = 0; iloop < 64; ++iloop) {
 		for (ipass = 0; ipass < 8142; ++ipass) {
 			size_t this_alignment = alignment[ipass % 5];
 			size_t size = iloop + ipass + datasize[(iloop + ipass) % 7];
-			char* baseptr = rpaligned_alloc(this_alignment, size);
+			char* baseptr = rp_aligned_alloc(this_alignment, size);
 			if (this_alignment && ((uintptr_t)baseptr & (this_alignment - 1)))
 				return test_fail("Alignment failed");
 			for (size_t ibyte = 0; ibyte < size; ++ibyte)
@@ -183,7 +183,7 @@ test_alloc(void) {
 
 			size_t resize = (iloop * ipass + datasize[(iloop + ipass) % 7]) & 0x2FF;
 			size_t capsize = (size > resize ? resize : size);
-			baseptr = rprealloc(baseptr, resize);
+			baseptr = rp_realloc(baseptr, resize);
 			for (size_t ibyte = 0; ibyte < capsize; ++ibyte) {
 				if (baseptr[ibyte] != (char)(ibyte & 0xFF))
 					return test_fail("Data not preserved on realloc");
@@ -192,19 +192,19 @@ test_alloc(void) {
 			size_t alignsize = (iloop * ipass + datasize[(iloop + ipass * 3) % 7]) & 0x2FF;
 			this_alignment = alignment[(ipass + 1) % 5];
 			capsize = (capsize > alignsize ? alignsize : capsize);
-			baseptr = rpaligned_realloc(baseptr, this_alignment, alignsize, resize, 0);
+			baseptr = rp_aligned_realloc(baseptr, this_alignment, alignsize, resize, 0);
 			for (size_t ibyte = 0; ibyte < capsize; ++ibyte) {
 				if (baseptr[ibyte] != (char)(ibyte & 0xFF))
 					return test_fail("Data not preserved on realloc");
 			}
 
-			rpfree(baseptr);
+			rp_free(baseptr);
 		}
 	}
 
 	for (iloop = 0; iloop < 64; ++iloop) {
 		for (ipass = 0; ipass < 8142; ++ipass) {
-			addr[ipass] = rpmalloc(500);
+			addr[ipass] = rp_malloc(500);
 			if (addr[ipass] == 0)
 				return test_fail("Allocation failed");
 
@@ -230,14 +230,14 @@ test_alloc(void) {
 		}
 
 		for (ipass = 0; ipass < 8142; ++ipass)
-			rpfree(addr[ipass]);
+			rp_free(addr[ipass]);
 	}
 
 	for (iloop = 0; iloop < 64; ++iloop) {
 		for (ipass = 0; ipass < 1024; ++ipass) {
 			unsigned int cursize = datasize[ipass%7] + ipass;
 
-			addr[ipass] = rpmalloc(cursize);
+			addr[ipass] = rp_malloc(cursize);
 			if (addr[ipass] == 0)
 				return test_fail("Allocation failed");
 
@@ -247,11 +247,11 @@ test_alloc(void) {
 				if (addr[icheck] == addr[ipass])
 					return test_fail("Identical pointer returned from allocation");
 				if (addr[icheck] < addr[ipass]) {
-					if (pointer_offset(addr[icheck], rpmalloc_usable_size(addr[icheck])) > addr[ipass])
+					if (pointer_offset(addr[icheck], rp_malloc_usable_size(addr[icheck])) > addr[ipass])
 						return test_fail("Invalid pointer inside another block returned from allocation");
 				}
 				else if (addr[icheck] > addr[ipass]) {
-					if (pointer_offset(addr[ipass], rpmalloc_usable_size(addr[ipass])) > addr[icheck])
+					if (pointer_offset(addr[ipass], rp_malloc_usable_size(addr[ipass])) > addr[icheck])
 						return test_fail("Invalid pointer inside another block returned from allocation");
 				}
 			}
@@ -264,12 +264,12 @@ test_alloc(void) {
 		}
 
 		for (ipass = 0; ipass < 1024; ++ipass)
-			rpfree(addr[ipass]);
+			rp_free(addr[ipass]);
 	}
 
 	for (iloop = 0; iloop < 128; ++iloop) {
 		for (ipass = 0; ipass < 1024; ++ipass) {
-			addr[ipass] = rpmalloc(500);
+			addr[ipass] = rp_malloc(500);
 			if (addr[ipass] == 0)
 				return test_fail("Allocation failed");
 
@@ -295,52 +295,52 @@ test_alloc(void) {
 		}
 
 		for (ipass = 0; ipass < 1024; ++ipass)
-			rpfree(addr[ipass]);
+			rp_free(addr[ipass]);
 	}
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	for (iloop = 0; iloop < 2048; iloop += 16) {
-		rpmalloc_initialize();
-		addr[0] = rpmalloc(iloop);
+		rp_malloc_initialize();
+		addr[0] = rp_malloc(iloop);
 		if (!addr[0])
 			return test_fail("Allocation failed");
-		rpfree(addr[0]);
-		rpmalloc_finalize();
+		rp_free(addr[0]);
+		rp_malloc_finalize();
 	}
 
 	for (iloop = 2048; iloop < (64 * 1024); iloop += 512) {
-		rpmalloc_initialize();
-		addr[0] = rpmalloc(iloop);
+		rp_malloc_initialize();
+		addr[0] = rp_malloc(iloop);
 		if (!addr[0])
 			return test_fail("Allocation failed");
-		rpfree(addr[0]);
-		rpmalloc_finalize();
+		rp_free(addr[0]);
+		rp_malloc_finalize();
 	}
 
 	for (iloop = (64 * 1024); iloop < (2 * 1024 * 1024); iloop += 4096) {
-		rpmalloc_initialize();
-		addr[0] = rpmalloc(iloop);
+		rp_malloc_initialize();
+		addr[0] = rp_malloc(iloop);
 		if (!addr[0])
 			return test_fail("Allocation failed");
-		rpfree(addr[0]);
-		rpmalloc_finalize();
+		rp_free(addr[0]);
+		rp_malloc_finalize();
 	}
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 	for (iloop = 0; iloop < (2 * 1024 * 1024); iloop += 16) {
-		addr[0] = rpmalloc(iloop);
+		addr[0] = rp_malloc(iloop);
 		if (!addr[0])
 			return test_fail("Allocation failed");
-		rpfree(addr[0]);
+		rp_free(addr[0]);
 	}
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	// Test that a full span with deferred block is finalized properly
 	// Also test that a deferred huge span is finalized properly
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 	{
-		addr[0] = rpmalloc(23457);
+		addr[0] = rp_malloc(23457);
 
 		thread_arg targ;
 		targ.fn = defer_free_thread;
@@ -349,7 +349,7 @@ test_alloc(void) {
 		thread_sleep(100);
 		thread_join(thread);
 
-		addr[0] = rpmalloc(12345678);
+		addr[0] = rp_malloc(12345678);
 
 		targ.fn = defer_free_thread;
 		targ.arg = addr[0];
@@ -357,7 +357,7 @@ test_alloc(void) {
 		thread_sleep(100);
 		thread_join(thread);
 	}
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	printf("Memory allocation tests passed\n");
 
@@ -368,10 +368,10 @@ static int
 test_realloc(void) {
 	srand((unsigned int)time(0));
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	size_t pointer_count = 4096;
-	void** pointers = rpmalloc(sizeof(void*) * pointer_count);
+	void** pointers = rp_malloc(sizeof(void*) * pointer_count);
 	memset(pointers, 0, sizeof(void*) * pointer_count);
 
 	size_t alignments[5] = {0, 16, 32, 64, 128};
@@ -379,28 +379,28 @@ test_realloc(void) {
 	for (size_t iloop = 0; iloop < 8000; ++iloop) {
 		for (size_t iptr = 0; iptr < pointer_count; ++iptr) {
 			if (iloop)
-				rpfree(rprealloc(pointers[iptr], (size_t)rand() % 4096));
-			pointers[iptr] = rpaligned_alloc(alignments[(iptr + iloop) % 5], iloop + iptr);
+				rp_free(rp_realloc(pointers[iptr], (size_t)rand() % 4096));
+			pointers[iptr] = rp_aligned_alloc(alignments[(iptr + iloop) % 5], iloop + iptr);
 		}
 	}
 
 	for (size_t iptr = 0; iptr < pointer_count; ++iptr)
-		rpfree(pointers[iptr]);
-	rpfree(pointers);
+		rp_free(pointers[iptr]);
+	rp_free(pointers);
 
 	size_t bigsize = 1024 * 1024;
-	void* bigptr = rpmalloc(bigsize);
+	void* bigptr = rp_malloc(bigsize);
 	while (bigsize < 3000000) {
 		++bigsize;
-		bigptr = rprealloc(bigptr, bigsize);
-		if (rpaligned_realloc(bigptr, 0, bigsize * 32, 0, RPMALLOC_GROW_OR_FAIL))
+		bigptr = rp_realloc(bigptr, bigsize);
+		if (rp_aligned_realloc(bigptr, 0, bigsize * 32, 0, RP_MALLOC_GROW_OR_FAIL))
 			return test_fail("Reallocation with grow-or-fail did not fail as expected");
-		if (rpaligned_realloc(bigptr, 128, bigsize * 32, 0, RPMALLOC_GROW_OR_FAIL))
+		if (rp_aligned_realloc(bigptr, 128, bigsize * 32, 0, RP_MALLOC_GROW_OR_FAIL))
 			return test_fail("Reallocation with aligned grow-or-fail did not fail as expected");
 	}
-	rpfree(bigptr);
+	rp_free(bigptr);
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	printf("Memory reallocation tests passed\n");
 
@@ -410,7 +410,7 @@ test_realloc(void) {
 static int
 test_superalign(void) {
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	size_t alignment[] = { 2048, 4096, 8192, 16384, 32768 };
 	size_t sizes[] = { 187, 1057, 2436, 5234, 9235, 17984, 35783, 72436 };
@@ -418,22 +418,22 @@ test_superalign(void) {
 	for (size_t ipass = 0; ipass < 8; ++ipass) {
 		for (size_t iloop = 0; iloop < 4096; ++iloop) {
 			for (size_t ialign = 0, asize = sizeof(alignment) / sizeof(alignment[0]); ialign < asize; ++ialign) {
-				if (alignment[ialign] >= rpmalloc_config()->span_size)
+				if (alignment[ialign] >= rp_malloc_config()->span_size)
 					continue;
 				for (size_t isize = 0, ssize = sizeof(sizes) / sizeof(sizes[0]); isize < ssize; ++isize) {
 					size_t alloc_size = sizes[isize] + iloop + ipass;
-					uint8_t* ptr = rpaligned_alloc(alignment[ialign], alloc_size);
+					uint8_t* ptr = rp_aligned_alloc(alignment[ialign], alloc_size);
 					if (!ptr || ((uintptr_t)ptr & (alignment[ialign] - 1)))
 						return test_fail("Super alignment allocation failed");
 					ptr[0] = 1;
 					ptr[alloc_size - 1] = 1;
-					rpfree(ptr);
+					rp_free(ptr);
 				}
 			}
 		}
 	}
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	printf("Memory super aligned tests passed\n");
 
@@ -463,26 +463,26 @@ allocator_thread(void* argp) {
 	unsigned int iwait = 0;
 	int ret = 0;
 
-	rpmalloc_thread_initialize();
+	rp_malloc_thread_initialize();
 
-	addr = rpmalloc(sizeof(void*) * arg.passes);
-	data = rpmalloc(512 * 1024);
+	addr = rp_malloc(sizeof(void*) * arg.passes);
+	data = rp_malloc(512 * 1024);
 	for (id = 0; id < 512 * 1024 / 4; ++id)
 		data[id] = id;
 
 	thread_sleep(1);
 
 	if (arg.init_fini_each_loop)
-		rpmalloc_thread_finalize(1);
+		rp_malloc_thread_finalize(1);
 
 	for (iloop = 0; iloop < arg.loops; ++iloop) {
 		if (arg.init_fini_each_loop)
-			rpmalloc_thread_initialize();
+			rp_malloc_thread_initialize();
 
 		for (ipass = 0; ipass < arg.passes; ++ipass) {
 			cursize = 4 + arg.datasize[(iloop + ipass + iwait) % arg.num_datasize] + ((iloop + ipass) % 1024);
 
-			addr[ipass] = rpmalloc(4 + cursize);
+			addr[ipass] = rp_malloc(4 + cursize);
 			if (addr[ipass] == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
@@ -519,26 +519,26 @@ allocator_thread(void* argp) {
 				goto end;
 			}
 
-			rpfree(addr[ipass]);
+			rp_free(addr[ipass]);
 		}
 
 		if (arg.init_fini_each_loop)
-			rpmalloc_thread_finalize(1);
+			rp_malloc_thread_finalize(1);
 	}
 
 	if (arg.init_fini_each_loop)
-		rpmalloc_thread_initialize();
+		rp_malloc_thread_initialize();
 
-	rpfree(data);
-	rpfree(addr);
+	rp_free(data);
+	rp_free(addr);
 
-	rpmalloc_thread_finalize(1);
+	rp_malloc_thread_finalize(1);
 
 end:
 	thread_exit((uintptr_t)ret);
 }
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 
 static void
 heap_allocator_thread(void* argp) {
@@ -553,22 +553,22 @@ heap_allocator_thread(void* argp) {
 	unsigned int iwait = 0;
 	int ret = 0;
 
-	rpmalloc_heap_t* outer_heap = rpmalloc_heap_acquire();
+	rp_malloc_heap_t* outer_heap = rp_malloc_heap_acquire();
 
-	addr = rpmalloc_heap_alloc(outer_heap, sizeof(void*) * arg.passes);
-	data = rpmalloc_heap_alloc(outer_heap, 512 * 1024);
+	addr = rp_malloc_heap_alloc(outer_heap, sizeof(void*) * arg.passes);
+	data = rp_malloc_heap_alloc(outer_heap, 512 * 1024);
 	for (id = 0; id < 512 * 1024 / 4; ++id)
 		data[id] = id;
 
 	thread_sleep(1);
 
 	for (iloop = 0; iloop < arg.loops; ++iloop) {
-		rpmalloc_heap_t* heap = rpmalloc_heap_acquire();
+		rp_malloc_heap_t* heap = rp_malloc_heap_acquire();
 
 		for (ipass = 0; ipass < arg.passes; ++ipass) {
 			cursize = 4 + arg.datasize[(iloop + ipass + iwait) % arg.num_datasize] + ((iloop + ipass) % 1024);
 
-			addr[ipass] = rpmalloc_heap_alloc(heap, 4 + cursize);
+			addr[ipass] = rp_malloc_heap_alloc(heap, 4 + cursize);
 			if (addr[ipass] == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
@@ -607,11 +607,11 @@ heap_allocator_thread(void* argp) {
 		}
 
 		rpmalloc_heap_free_all(heap);
-		rpmalloc_heap_release(heap);
+		rp_malloc_heap_release(heap);
 	}
 
 	rpmalloc_heap_free_all(outer_heap);
-	rpmalloc_heap_release(outer_heap);
+	rp_malloc_heap_release(outer_heap);
 
 end:
 	thread_exit((uintptr_t)ret);
@@ -628,20 +628,20 @@ crossallocator_thread(void* argp) {
 	unsigned int iextra = 0;
 	int ret = 0;
 
-	rpmalloc_thread_initialize();
+	rp_malloc_thread_initialize();
 
 	thread_sleep(10);
 
 	size_t next_crossthread = 0;
 	size_t end_crossthread = arg.loops * arg.passes;
 
-	void** extra_pointers = rpmalloc(sizeof(void*) * arg.loops * arg.passes);
+	void** extra_pointers = rp_malloc(sizeof(void*) * arg.loops * arg.passes);
 
 	for (iloop = 0; iloop < arg.loops; ++iloop) {
 		for (ipass = 0; ipass < arg.passes; ++ipass) {
 			size_t iarg = (iloop + ipass + iextra++) % arg.num_datasize;
 			cursize = arg.datasize[iarg] + ((iloop + ipass) % 439);
-			void* first_addr = rpmalloc(cursize);
+			void* first_addr = rp_malloc(cursize);
 			if (first_addr == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
@@ -649,7 +649,7 @@ crossallocator_thread(void* argp) {
 
 			iarg = (iloop + ipass + iextra++) % arg.num_datasize;
 			cursize = arg.datasize[iarg] + ((iloop + ipass) % 71);
-			void* second_addr = rpmalloc(cursize);
+			void* second_addr = rp_malloc(cursize);
 			if (second_addr == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
@@ -657,19 +657,19 @@ crossallocator_thread(void* argp) {
 
 			iarg = (iloop + ipass + iextra++) % arg.num_datasize;
 			cursize = arg.datasize[iarg] + ((iloop + ipass) % 751);
-			void* third_addr = rpmalloc(cursize);
+			void* third_addr = rp_malloc(cursize);
 			if (third_addr == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
 			}
 
-			rpfree(first_addr);
+			rp_free(first_addr);
 			arg.pointers[iloop * arg.passes + ipass] = second_addr;
 			extra_pointers[iloop * arg.passes + ipass] = third_addr;
 
 			while ((next_crossthread < end_crossthread) &&
 			        arg.crossthread_pointers[next_crossthread]) {
-				rpfree(arg.crossthread_pointers[next_crossthread]);
+				rp_free(arg.crossthread_pointers[next_crossthread]);
 				arg.crossthread_pointers[next_crossthread] = 0;
 				++next_crossthread;
 			}
@@ -678,15 +678,15 @@ crossallocator_thread(void* argp) {
 
 	for (iloop = 0; iloop < arg.loops; ++iloop) {
 		for (ipass = 0; ipass < arg.passes; ++ipass) {
-			rpfree(extra_pointers[(iloop * arg.passes) + ipass]);
+			rp_free(extra_pointers[(iloop * arg.passes) + ipass]);
 		}
 	}
 
-	rpfree(extra_pointers);
+	rp_free(extra_pointers);
 
 	while ((next_crossthread < end_crossthread) && !test_failed) {
 		if (arg.crossthread_pointers[next_crossthread]) {
-			rpfree(arg.crossthread_pointers[next_crossthread]);
+			rp_free(arg.crossthread_pointers[next_crossthread]);
 			arg.crossthread_pointers[next_crossthread] = 0;
 			++next_crossthread;
 		} else {
@@ -695,7 +695,7 @@ crossallocator_thread(void* argp) {
 	}
 
 end:
-	rpmalloc_thread_finalize(1);
+	rp_malloc_thread_finalize(1);
 
 	thread_exit((uintptr_t)ret);
 }
@@ -725,7 +725,7 @@ initfini_thread(void* argp) {
 		arg.passes = sizeof(addr) / sizeof(addr[0]);
 
 	for (iloop = 0; iloop < arg.loops; ++iloop) {
-		rpmalloc_thread_initialize();
+		rp_malloc_thread_initialize();
 
 		max_datasize = 0;
 		for (ipass = 0; ipass < arg.passes; ++ipass) {
@@ -735,7 +735,7 @@ initfini_thread(void* argp) {
 			if (cursize > max_datasize)
 				max_datasize = cursize;
 
-			addr[ipass] = rpmalloc(sizeof(uint32_t) + cursize);
+			addr[ipass] = rp_malloc(sizeof(uint32_t) + cursize);
 			if (addr[ipass] == 0) {
 				ret = test_fail("Allocation failed");
 				goto end;
@@ -793,15 +793,15 @@ initfini_thread(void* argp) {
 				goto end;
 			}
 
-			rpfree(addr[ipass]);
+			rp_free(addr[ipass]);
 		}
 
-		rpmalloc_thread_finalize(1);
+		rp_malloc_thread_finalize(1);
 		thread_yield();
 	}
 
 end:
-	rpmalloc_thread_finalize(1);
+	rp_malloc_thread_finalize(1);
 	thread_exit((uintptr_t)ret);
 }
 
@@ -856,7 +856,7 @@ test_thread_implementation(void) {
 	for (i = 0; i < num_alloc_threads; ++i)
 		threadres[i] = thread_join(thread[i]);
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	for (i = 0; i < num_alloc_threads; ++i) {
 		if (threadres[i])
@@ -868,11 +868,11 @@ test_thread_implementation(void) {
 
 static int
 test_threaded(void) {
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	int ret = test_thread_implementation();
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	if (ret == 0)
 		printf("Memory threaded tests passed\n");
@@ -886,7 +886,7 @@ test_crossthread(void) {
 	allocator_thread_arg_t arg[32];
 	thread_arg targ[32];
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	size_t num_alloc_threads = hardware_threads;
 	if (num_alloc_threads < 2)
@@ -903,7 +903,7 @@ test_crossthread(void) {
 		arg[ithread].loops = 20;
 		arg[ithread].passes = 200;
 #endif
-		arg[ithread].pointers = rpmalloc(sizeof(void*) * arg[ithread].loops * arg[ithread].passes);
+		arg[ithread].pointers = rp_malloc(sizeof(void*) * arg[ithread].loops * arg[ithread].passes);
 		memset(arg[ithread].pointers, 0, sizeof(void*) * arg[ithread].loops * arg[ithread].passes);
 		arg[ithread].datasize[0] = 19 + iadd;
 		arg[ithread].datasize[1] = 249 + iadd;
@@ -944,11 +944,11 @@ test_crossthread(void) {
 	}
 
 	for (unsigned int ithread = 0; ithread < num_alloc_threads; ++ithread)
-		rpfree(arg[ithread].pointers);
+		rp_free(arg[ithread].pointers);
 
 	printf("Memory cross thread free tests passed\n");
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	return 0;
 }
@@ -961,7 +961,7 @@ test_threadspam(void) {
 	size_t num_passes, num_alloc_threads;
 	allocator_thread_arg_t arg;
 
-	rpmalloc_initialize();
+	rp_malloc_initialize();
 
 	num_passes = 100;
 	num_alloc_threads = hardware_threads;
@@ -1008,7 +1008,7 @@ test_threadspam(void) {
 	for (i = 0; i < num_alloc_threads; ++i)
 		threadres[i] = thread_join(thread[i]);
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	for (i = 0; i < num_alloc_threads; ++i) {
 		if (threadres[i])
@@ -1020,17 +1020,17 @@ test_threadspam(void) {
 	return 0;
 }
 
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 
 static void
 heap_allocator_mixed_thread(void* arg) {
     (void)sizeof(arg);
 
-	rpmalloc_heap_t* outer_heap = rpmalloc_heap_acquire();
+	rp_malloc_heap_t* outer_heap = rp_malloc_heap_acquire();
 
 	void* array[4];
 	for (int i = 0; i < 4; ++i)
-		array[i] = rpmalloc_heap_alloc(outer_heap, 32256);
+		array[i] = rp_malloc_heap_alloc(outer_heap, 32256);
 
 	thread_sleep(1);
 
@@ -1039,18 +1039,18 @@ heap_allocator_mixed_thread(void* arg) {
 
 	thread_sleep(1);
 
-	void* ptr = rpmalloc_heap_alloc(outer_heap, 32256);
+	void* ptr = rp_malloc_heap_alloc(outer_heap, 32256);
 	rpmalloc_heap_free(outer_heap, ptr);
 
 	rpmalloc_heap_free_all(outer_heap);
-	rpmalloc_heap_release(outer_heap);
+	rp_malloc_heap_release(outer_heap);
 }
 
 #endif
 
 static int
 test_first_class_heaps(void) {
-#if RPMALLOC_FIRST_CLASS_HEAPS
+#if RP_MALLOC_FIRST_CLASS_HEAPS
 	uintptr_t thread[32];
 	uintptr_t threadres[32];
 	unsigned int i;
@@ -1146,13 +1146,13 @@ static int
 test_error(void) {
 	//printf("Detecting memory leak\n");
 
-	rpmalloc_config_t config = {0};
+	rp_malloc_config_t config = {0};
 	config.error_callback = test_error_callback;
-	rpmalloc_initialize_config(&config);
+	rp_malloc_initialize_config(&config);
 
-	rpmalloc(10);
+	rp_malloc(10);
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	if (!got_error) {
 		printf("Leak not detected and reported as expected\n");
@@ -1165,15 +1165,15 @@ test_error(void) {
 
 static int
 test_large_pages(void) {
-	rpmalloc_config_t config = {0};
+	rp_malloc_config_t config = {0};
 	config.page_size = 16 * 1024 * 1024;
 	config.span_map_count = 16;
 
-	rpmalloc_initialize_config(&config);
+	rp_malloc_initialize_config(&config);
 
 	int ret = test_thread_implementation();
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	if (ret == 0)
 		printf("Large page config test passed\n");
@@ -1183,13 +1183,13 @@ test_large_pages(void) {
 
 static int
 test_named_pages(void) {
-	rpmalloc_config_t config = {0};
+	rp_malloc_config_t config = {0};
 	char page_name[64] = {0};
 	snprintf(page_name, sizeof(page_name), "rpmalloc ::%s::", __func__);
 	config.page_name = page_name;
-	rpmalloc_initialize_config(&config);
+	rp_malloc_initialize_config(&config);
 
-	void* testptr = rpmalloc(16 * 1024 * 1024);
+	void* testptr = rp_malloc(16 * 1024 * 1024);
 #if defined(__linux__)
 	char name[256], buf[4096] = {0};
 	int pid = getpid();
@@ -1200,9 +1200,9 @@ test_named_pages(void) {
 		close(fd);
 	}
 #endif
-	rpfree(testptr);
+	rp_free(testptr);
 
-	rpmalloc_finalize();
+	rp_malloc_finalize();
 
 	printf("Named pages test passed\n");
 #if defined(__linux__)
