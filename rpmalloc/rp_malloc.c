@@ -95,9 +95,20 @@
 //! Enable statistics collection
 #define ENABLE_STATISTICS         0
 #endif
+#ifndef ENABLE_STATISTICS_FAST
+#if (ENABLE_STATISTICS == 1)
+#define ENABLE_STATISTICS_FAST    0
+#elif defined(__SCE__)
+#define ENABLE_STATISTICS_FAST    1
+#endif
+#endif
 #ifndef ENABLE_ASSERTS
 //! Enable asserts
+#if defined(DEBUG)
+#define ENABLE_ASSERTS            1
+#else
 #define ENABLE_ASSERTS            0
+#endif
 #endif
 #ifndef ENABLE_OVERRIDE
 //! Override standard library malloc/free and new/delete entry points
@@ -212,7 +223,7 @@ static DWORD fls_key;
 #if PLATFORM_POSIX
 #  include <sys/mman.h>
 #  include <sched.h>
-#  ifdef __FreeBSD__
+#  if defined(__FreeBSD__) && !defined(__SCE__)
 #    include <sys/sysctl.h>
 #    define MAP_HUGETLB MAP_ALIGNED_SUPER
 #    ifndef PROT_MAX
@@ -243,7 +254,7 @@ extern int madvise(caddr_t, size_t, int);
 		if (!(truth)) {                                                                                      \
 			if (_memory_config.error_callback) {                                                             \
 				_memory_config.error_callback(                                                               \
-				    message " (" RP_MALLOC_TOSTRING(truth) ") at " __FILE__ ":" RP_MALLOC_TOSTRING(__LINE__)); \
+					message " (" RP_MALLOC_TOSTRING(truth) ") at " __FILE__ ":" RP_MALLOC_TOSTRING(__LINE__)); \
 			} else {                                                                                         \
 				assert((truth) && message);                                                                  \
 			}                                                                                                \
@@ -268,23 +279,69 @@ typedef volatile long      atomic32_t;
 typedef volatile long long atomic64_t;
 typedef volatile void*     atomicptr_t;
 
-static FORCEINLINE int32_t atomic_load32(atomic32_t* src) { return (int32_t)InterlockedCompareExchange(src, 0, 0); }
-static FORCEINLINE void    atomic_store32(atomic32_t* dst, int32_t val) { InterlockedCompareExchange(dst, val, InterlockedCompareExchange(dst, 0, 0)); }
+//static FORCEINLINE int32_t atomic_load32(atomic32_t* src) { return (int32_t)InterlockedCompareExchange(src, 0, 0); }
+ static FORCEINLINE int32_t atomic_load32(atomic32_t* src) { return *src; }
+//static FORCEINLINE void    atomic_store32(atomic32_t* dst, int32_t val) { InterlockedCompareExchange(dst, val, InterlockedCompareExchange(dst, 0, 0)); }
+ static FORCEINLINE void    atomic_store32(atomic32_t* dst, int32_t val) { *dst = val; }
 static FORCEINLINE int32_t atomic_incr32(atomic32_t* val) { return (int32_t)InterlockedIncrement(val); }
 static FORCEINLINE int32_t atomic_decr32(atomic32_t* val) { return (int32_t)InterlockedDecrement(val); }
 static FORCEINLINE int32_t atomic_add32(atomic32_t* val, int32_t add) { return (int32_t)InterlockedExchangeAdd(val, add) + add; }
 static FORCEINLINE int     atomic_cas32_acquire(atomic32_t* dst, int32_t val, int32_t ref) { return (InterlockedCompareExchangeAcquire(dst, val, ref) == ref) ? 1 : 0; }
-static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { InterlockedCompareExchangeRelease(dst, val, InterlockedCompareExchange(dst, 0, 0)); }
-static FORCEINLINE int64_t atomic_load64(atomic64_t* src) { return (int64_t)InterlockedCompareExchange64(src, 0, 0); }
+//static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { InterlockedCompareExchangeRelease(dst, val, InterlockedCompareExchange(dst, 0, 0)); }
+ static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { *dst = val; }
+//static FORCEINLINE int64_t atomic_load64(atomic64_t* src) { return (int64_t)InterlockedCompareExchange64(src, 0, 0); }
+ static FORCEINLINE int64_t atomic_load64(atomic64_t* src) { return (int64_t)*src; }
 static FORCEINLINE int64_t atomic_add64(atomic64_t* val, int64_t add) { return (int64_t)InterlockedExchangeAdd64(val, add) + add; }
-static FORCEINLINE void*   atomic_load_ptr(atomicptr_t* src) { return (void*)InterlockedCompareExchangePointer((void* volatile*)src, NULL, NULL); }
-static FORCEINLINE void    atomic_store_ptr(atomicptr_t* dst, void* val) { InterlockedCompareExchangePointer((void* volatile*)dst, val, InterlockedCompareExchangePointer((void* volatile*)dst, NULL, NULL)); }
-static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { InterlockedCompareExchangePointerRelease((void* volatile*)dst, val, InterlockedCompareExchangePointer((void* volatile*)dst, NULL, NULL)); }
+//static FORCEINLINE void*   atomic_load_ptr(atomicptr_t* src) { return (void*)InterlockedCompareExchangePointer((void* volatile*)src, NULL, NULL); }
+//static FORCEINLINE void    atomic_store_ptr(atomicptr_t* dst, void* val) { InterlockedCompareExchangePointer((void* volatile*)dst, val, InterlockedCompareExchangePointer((void* volatile*)dst, NULL, NULL)); }
+//static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { InterlockedCompareExchangePointerRelease((void* volatile*)dst, val, InterlockedCompareExchangePointer((void* volatile*)dst, NULL, NULL)); }
+ static FORCEINLINE void*   atomic_load_ptr(atomicptr_t* src) { return (void*)*src; }
+ static FORCEINLINE void    atomic_store_ptr(atomicptr_t* dst, void* val) { *dst = val; }
+ static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { *dst = val; }
 static FORCEINLINE void*   atomic_exchange_ptr_acquire(atomicptr_t* dst, void* val) { return (void*)InterlockedExchangePointer((void* volatile*)dst, val); }
 static FORCEINLINE int     atomic_cas_ptr(atomicptr_t* dst, void* val, void* ref) { return (InterlockedCompareExchangePointer((void* volatile*)dst, val, ref) == ref) ? 1 : 0; }
 
 #define EXPECTED(x) (x)
 #define UNEXPECTED(x) (x)
+
+#elif defined(__SCE__)
+
+#include <sce_atomic.h>
+
+typedef volatile void* atomicptr_t;
+typedef volatile int32_t atomic32_t;
+typedef volatile int64_t atomic64_t;
+
+static FORCEINLINE int32_t atomic_load32(atomic32_t* src) { return sceAtomicLoad32(src); }
+static FORCEINLINE void    atomic_store32(atomic32_t* dst, int32_t val) { sceAtomicStore32(dst, val); }
+static FORCEINLINE int32_t atomic_incr32(atomic32_t* val) { return sceAtomicAdd32(val, 1) + 1; }
+static FORCEINLINE int32_t atomic_decr32(atomic32_t* val) { return sceAtomicAdd32(val, -1) - 1; }
+static FORCEINLINE int32_t atomic_add32(atomic32_t* val, int32_t add) { return sceAtomicAdd32(val, add) + add; }
+static FORCEINLINE int     atomic_cas32_acquire(atomic32_t* dst, int32_t val, int32_t ref) { return (sceAtomicCompareAndSwap32Acquire(dst, ref, val) == ref) ? 1 : 0; }
+static FORCEINLINE void    atomic_store32_release(atomic32_t* dst, int32_t val) { sceAtomicStore32Release(dst, val); }
+static FORCEINLINE int64_t atomic_load64(atomic64_t* src) { return sceAtomicLoad64(src); }
+static FORCEINLINE void    atomic_store64(atomic64_t* dst, int64_t val) { sceAtomicStore64(dst, val); }
+static FORCEINLINE int64_t atomic_add64(atomic64_t* val, int64_t add) { return sceAtomicAdd64(val, add) + add; }
+static FORCEINLINE void*   atomic_load_ptr(atomicptr_t* src) {
+	/*sceAtomicMemoryBarrier();
+	return (void*)*src;*/
+	return (void*)sceAtomicLoad64((volatile int64_t*)src);
+}
+static FORCEINLINE void    atomic_store_ptr(atomicptr_t* dst, void* val) { sceAtomicExchangePointer(dst, val); }
+static FORCEINLINE void    atomic_store_ptr_release(atomicptr_t* dst, void* val) { sceAtomicExchangePointerAcqRel(dst, val); }
+static FORCEINLINE void*   atomic_exchange_ptr_acquire(atomicptr_t* dst, void* val) { return sceAtomicExchangePointerAcquire(dst, val); }
+static FORCEINLINE int     atomic_cas_ptr(atomicptr_t* dst, void* val, void* ref) { return (sceAtomicCompareAndSwap64((volatile int64_t*)dst, (int64_t)ref, (int64_t)val) == (int64_t)ref) ? 1 : 0; }
+
+#define EXPECTED(x) (x)
+#define UNEXPECTED(x) (x)
+
+#define SIZE_ALIGN_UP(size, align) (((size) + ((align) - 1) & ~((align) - 1)))
+
+static const size_t PAGE_SIZE_16K  = 16 << 10;
+static const size_t MIN_CHUNK_SIZE = 16 << 10;
+
+#include <kernel.h>
+#include <stdio.h>
 
 #else
 
@@ -735,6 +792,17 @@ static atomic32_t _huge_pages_current;
 static int32_t _huge_pages_peak;
 #endif
 
+#if defined(__SCE__)
+#define USE_SCE_MUTEX 0
+#if USE_SCE_MUTEX
+static ScePthreadMutex _memory_mutex;
+#endif
+#if ENABLE_STATISTICS_FAST
+static atomic64_t _memory_usage;
+static atomic64_t _memory_peak_usage;
+#endif
+#endif
+
 ////////////
 ///
 /// Thread local heap and ID
@@ -789,6 +857,8 @@ static inline uintptr_t
 get_thread_id(void) {
 #if defined(_WIN32)
 	return (uintptr_t)((void*)NtCurrentTeb());
+#elif defined(__SCE__)
+	return (uintptr_t)__builtin_thread_pointer();
 #elif (defined(__GNUC__) || defined(__clang__)) && !defined(__CYGWIN__)
 	uintptr_t tid;
 #  if defined(__i386__)
@@ -846,12 +916,14 @@ _rp_malloc_spin(void) {
 #else
 	_mm_pause();
 #endif
+#elif defined(__SCE__)
+	_mm_pause();
 #elif defined(__x86_64__) || defined(__i386__)
 	__asm__ volatile("pause" ::: "memory");
 #elif defined(__aarch64__) || (defined(__arm__) && __ARM_ARCH >= 7)
 	__asm__ volatile("yield" ::: "memory");
 #elif defined(__powerpc__) || defined(__powerpc64__)
-        // No idea if ever been compiled in such archs but ... as precaution
+		// No idea if ever been compiled in such archs but ... as precaution
 	__asm__ volatile("or 27,27,27");
 #elif defined(__sparc__)
 	__asm__ volatile("rd %ccr, %g0 \n\trd %ccr, %g0 \n\trd %ccr, %g0");
@@ -978,7 +1050,51 @@ _rp_malloc_mmap_os(size_t size, size_t* offset) {
 	caddr_t base = (_memory_huge_pages ? (caddr_t)(4 << 20) : 0);
 	void* ptr = mmap(base, size + padding, PROT_READ | PROT_WRITE, (_memory_huge_pages ? MAP_ALIGN : 0) | flags, -1, 0);
 #  else
+#    if defined(__SCE__)
+	(void)flags;
+	void* ptr = NULL;
+	const size_t aligned_size = SIZE_ALIGN_UP(size + padding, MIN_CHUNK_SIZE);
+	const size_t alignment = PAGE_SIZE_16K;
+	const int memory_prot = SCE_KERNEL_PROT_CPU_RW | SCE_KERNEL_PROT_GPU_RW;
+	const int memory_type = SCE_KERNEL_WB_ONION;
+	const int memory_flags = 0;
+	const off_t search_end = 0x1000000000UL; // 64GB
+	#if USE_SCE_MUTEX
+	scePthreadMutexLock(&_memory_mutex);
+	#endif
+	off_t physical_address = 0;
+	int ret = sceKernelAllocateDirectMemory(0, search_end, aligned_size, alignment, memory_type, &physical_address);
+	if (ret != SCE_OK) {
+		#if defined(DEBUG)
+		fprintf(stderr, "ERR: sceKernelAllocateDirectMemory failed! ret:%x, t:%.2f MB\n", ret, ((float)atomic_load64(&_memory_usage) / 1024 / 1024));
+		#endif
+		#if USE_SCE_MUTEX
+		scePthreadMutexUnlock(&_memory_mutex);
+		#endif
+		return 0;
+	}
+	ret = sceKernelMapDirectMemory(&ptr, aligned_size, memory_prot, memory_flags, physical_address, alignment);
+	if (ret != SCE_OK) {
+		#if defined(DEBUG)
+		fprintf(stderr, "ERR: sceKernelMapDirectMemory failed! ret:%x\n", ret);
+		#endif
+		sceKernelReleaseDirectMemory(physical_address, aligned_size);
+		#if USE_SCE_MUTEX
+		scePthreadMutexUnlock(&_memory_mutex);
+		#endif
+		return 0;
+	}
+	#if ENABLE_STATISTICS_FAST
+	const int64_t usage = atomic_add64(&_memory_usage, (int64_t)aligned_size);
+	if (usage > atomic_load64(&_memory_peak_usage))
+		atomic_store64(&_memory_peak_usage, usage);
+	#if USE_SCE_MUTEX
+	scePthreadMutexUnlock(&_memory_mutex);
+	#endif
+	#endif
+#    else
 	void* ptr = mmap(0, size + padding, PROT_READ | PROT_WRITE, flags, -1, 0);
+#    endif
 #  endif
 	if ((ptr == MAP_FAILED) || !ptr) {
 		if (_memory_config.map_fail_callback) {
@@ -1021,6 +1137,31 @@ _rp_malloc_unmap_os(void* address, size_t size, size_t offset, size_t release) {
 #if PLATFORM_WINDOWS
 	if (!VirtualFree(address, release ? 0 : size, release ? MEM_RELEASE : MEM_DECOMMIT)) {
 		rp_malloc_assert(0, "Failed to unmap virtual memory block");
+	}
+#elif defined(__SCE__)
+	if (release) {
+		#if USE_SCE_MUTEX
+		scePthreadMutexLock(&_memory_mutex);
+		#endif
+		SceKernelVirtualQueryInfo mapped_info;
+		int ret = sceKernelVirtualQuery(address, 0, &mapped_info, sizeof(mapped_info));
+		rp_malloc_assert(ret == SCE_OK, "Invalid virtual address");
+		const off_t physical_addr = mapped_info.offset + (uintptr_t)address - (uintptr_t)mapped_info.start;
+		const size_t aligned_size = SIZE_ALIGN_UP(release, MIN_CHUNK_SIZE);
+		ret = sceKernelMunmap(address, aligned_size);
+		if (ret != SCE_OK) {
+			fprintf(stderr, "ERR: sceKernelMunmap failed! ret:%x\n", ret);
+		}
+		ret = sceKernelReleaseDirectMemory(physical_addr, aligned_size);
+		if (ret != SCE_OK) {
+			fprintf(stderr, "ERR: sceKernelReleaseDirectMemory failed! ret:%x\n", ret);
+		}
+		#if ENABLE_STATISTICS_FAST
+		atomic_add64(&_memory_usage, -release);
+		#endif
+		#if USE_SCE_MUTEX
+		scePthreadMutexUnlock(&_memory_mutex);
+		#endif
 	}
 #else
 	if (release) {
@@ -1495,7 +1636,7 @@ _rp_malloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t co
 		span_t* current_span = span[ispan];
 		// Keep master spans that has remaining subspans to avoid dangling them
 		if ((current_span->flags & SPAN_FLAG_MASTER) &&
-		    (atomic_load32(&current_span->remaining_spans) > (int32_t)current_span->span_count)) {
+			(atomic_load32(&current_span->remaining_spans) > (int32_t)current_span->span_count)) {
 			current_span->next = keep;
 			keep = current_span;
 		} else {
@@ -1512,7 +1653,7 @@ _rp_malloc_global_cache_insert_spans(span_t** span, size_t span_count, size_t co
 			for (; islot < cache->count; ++islot) {
 				span_t* current_span = cache->span[islot];
 				if (!(current_span->flags & SPAN_FLAG_MASTER) || ((current_span->flags & SPAN_FLAG_MASTER) &&
-				    (atomic_load32(&current_span->remaining_spans) <= (int32_t)current_span->span_count))) {
+					(atomic_load32(&current_span->remaining_spans) <= (int32_t)current_span->span_count))) {
 					_rp_malloc_span_unmap(current_span);
 					cache->span[islot] = keep;
 					break;
@@ -2380,8 +2521,8 @@ retry:
 		ptr = (void*)(((uintptr_t)ptr & ~(uintptr_t)align_mask) + alignment);
 
 	if (((size_t)pointer_diff(ptr, span) >= _memory_span_size) ||
-	    (pointer_offset(ptr, size) > pointer_offset(span, mapped_size)) ||
-	    (((uintptr_t)ptr & _memory_span_mask) != (uintptr_t)span)) {
+		(pointer_offset(ptr, size) > pointer_offset(span, mapped_size)) ||
+		(((uintptr_t)ptr & _memory_span_mask) != (uintptr_t)span)) {
 		_rp_malloc_unmap(span, mapped_size, align_offset, mapped_size);
 		++num_pages;
 		if (num_pages > limit_pages) {
@@ -2681,7 +2822,7 @@ _rp_malloc_reallocate(heap_t* heap, void* p, size_t size, size_t oldsize, unsign
 
 static void*
 _rp_malloc_aligned_reallocate(heap_t* heap, void* ptr, size_t alignment, size_t size, size_t oldsize,
-                           unsigned int flags) {
+						   unsigned int flags) {
 	if (alignment <= SMALL_GRANULARITY)
 		return _rp_malloc_reallocate(heap, ptr, size, oldsize, flags);
 
@@ -2787,7 +2928,7 @@ rp_malloc_initialize_config(const rp_malloc_config_t* config) {
 	memset(&system_info, 0, sizeof(system_info));
 	GetSystemInfo(&system_info);
 	_memory_map_granularity = system_info.dwAllocationGranularity;
-#else
+#elif !defined(__SCE__)
 	_memory_map_granularity = (size_t)sysconf(_SC_PAGESIZE);
 #endif
 
@@ -2821,6 +2962,11 @@ rp_malloc_initialize_config(const rp_malloc_config_t* config) {
 				_memory_map_granularity = huge_page_size;
 			}
 #elif defined(__FreeBSD__)
+#  if defined(__SCE__)
+			_memory_huge_pages = 1;
+			_memory_page_size = 2 * 1024 * 1024;
+			_memory_map_granularity = _memory_page_size;
+#  else
 			int rc;
 			size_t sz = sizeof(rc);
 
@@ -2843,6 +2989,7 @@ rp_malloc_initialize_config(const rp_malloc_config_t* config) {
 				}
 				_memory_map_granularity = _memory_page_size;
 			}
+#  endif
 #elif defined(__APPLE__) || defined(__NetBSD__)
 			_memory_huge_pages = 1;
 			_memory_page_size = 2 * 1024 * 1024;
@@ -2988,6 +3135,25 @@ rp_malloc_initialize_config(const rp_malloc_config_t* config) {
 
 	//Initialize this thread
 	rp_malloc_thread_initialize();
+
+#if defined(__SCE__)
+	#if USE_SCE_MUTEX
+	ScePthreadMutexattr mutex_attr;
+	if (scePthreadMutexattrInit(&mutex_attr) != SCE_OK)
+		return -1;
+	if (scePthreadMutexattrSettype(&mutex_attr, SCE_PTHREAD_MUTEX_ERRORCHECK) != SCE_OK)
+		return -1;
+	int ret = scePthreadMutexInit(&_memory_mutex, &mutex_attr, "rpMallocMemoryMutex");
+	scePthreadMutexattrDestroy(&mutex_attr);
+	if (ret != SCE_OK)
+		return -1;
+	#endif
+	#if ENABLE_STATISTICS_FAST
+	atomic_store64(&_memory_usage, 0);
+	atomic_store64(&_memory_peak_usage, 0);
+	#endif
+#endif
+
 	return 0;
 }
 
@@ -3033,6 +3199,11 @@ rp_malloc_finalize(void) {
 	//If you hit these asserts you probably have memory leaks (perhaps global scope data doing dynamic allocations) or double frees in your code
 	rp_malloc_assert(atomic_load32(&_mapped_pages) == 0, "Memory leak detected");
 	rp_malloc_assert(atomic_load32(&_mapped_pages_os) == 0, "Memory leak detected");
+#endif
+#if defined(__SCE__)
+	#if USE_SCE_MUTEX
+	scePthreadMutexDestroy(&_memory_mutex);
+	#endif
 #endif
 
 	_rp_malloc_initialized = 0;
@@ -3135,7 +3306,7 @@ rp_realloc(void* ptr, size_t size) {
 
 extern RP_MALLOC_ALLOCATOR void*
 rp_aligned_realloc(void* ptr, size_t alignment, size_t size, size_t oldsize,
-                  unsigned int flags) {
+				  unsigned int flags) {
 #if ENABLE_VALIDATE_ARGS
 	if ((size + alignment < size) || (alignment > _memory_page_size)) {
 		errno = EINVAL;
@@ -3297,6 +3468,26 @@ rp_malloc_global_statistics(rp_malloc_global_statistics_t* stats) {
 	}
 #endif
 }
+
+#if defined(__SCE__)
+size_t
+rp_malloc_global_usage() {
+#if ENABLE_STATISTICS_FAST
+	return atomic_load64(&_memory_usage);
+#else
+	return 0;
+#endif
+}
+
+size_t
+rp_malloc_global_peak_usage() {
+#if ENABLE_STATISTICS_FAST
+	return atomic_load64(&_memory_peak_usage);
+#else
+	return 0;
+#endif
+}
+#endif
 
 #if ENABLE_STATISTICS
 

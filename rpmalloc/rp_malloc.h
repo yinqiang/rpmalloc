@@ -13,6 +13,10 @@
 
 #include <stddef.h>
 
+#if defined(__SCE__)
+#include <sys/types.h>
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -231,6 +235,14 @@ rp_malloc_thread_statistics(rp_malloc_thread_statistics_t* stats);
 //! Get global statistics
 RP_MALLOC_EXPORT void
 rp_malloc_global_statistics(rp_malloc_global_statistics_t* stats);
+
+#if defined(__SCE__)
+RP_MALLOC_EXPORT size_t
+rp_malloc_global_usage();
+
+RP_MALLOC_EXPORT size_t
+rp_malloc_global_peak_usage();
+#endif
 
 //! Dump all statistics in human readable format to file (should be a FILE*)
 RP_MALLOC_EXPORT void

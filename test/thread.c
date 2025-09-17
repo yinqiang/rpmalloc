@@ -30,6 +30,10 @@ thread_entry(void* argptr) {
 #  include <pthread.h>
 #  include <sched.h>
 
+#if defined(__SCE__)
+#include <sce_atomic.h>
+#endif
+
 static void*
 thread_entry(void* argptr) {
 	thread_arg* arg = argptr;
@@ -43,6 +47,12 @@ uintptr_t
 thread_run(thread_arg* arg) {
 #ifdef _WIN32
 	return _beginthreadex(0, 0, thread_entry, arg, 0, 0);
+#elif defined(__SCE__)
+	ScePthread id;
+	int err = scePthreadCreate(&id, 0, thread_entry, arg, NULL);
+	if (err)
+		return 0;
+	return (uintptr_t)id;
 #else
 	pthread_t id = 0;
 	int err = pthread_create(&id, 0, thread_entry, arg);
@@ -56,6 +66,8 @@ void ATTRIBUTE_NORETURN
 thread_exit(uintptr_t value) {
 #ifdef _WIN32
 	_endthreadex((unsigned)value);
+#elif defined(__SCE__)
+	scePthreadExit((void*)value);
 #else
 	pthread_exit((void*)value);
 #endif
@@ -72,6 +84,10 @@ thread_join(uintptr_t handle) {
 	GetExitCodeThread((HANDLE)handle, &exit_code);
 	CloseHandle((HANDLE)handle);
 	ret = exit_code;
+#elif defined(__SCE__)
+	void* result = 0;
+	scePthreadJoin((ScePthread)handle, &result);
+	ret = (uintptr_t)result;
 #else
 	void* result = 0;
 	pthread_join((pthread_t)handle, &result);
@@ -84,6 +100,11 @@ void
 thread_sleep(int milliseconds) {
 #ifdef _WIN32
 	SleepEx((DWORD)milliseconds, 0);
+#elif defined(__SCE__)
+	SceKernelTimespec ts;
+	ts.tv_sec  = milliseconds / 1000;
+	ts.tv_nsec = (long)(milliseconds % 1000) * 1000000L;
+	sceKernelNanosleep(&ts, NULL);
 #else
 	struct timespec ts, remaining;
 	ts.tv_sec  = milliseconds / 1000;
@@ -98,6 +119,10 @@ void
 thread_yield(void) {
 #ifdef _WIN32
 	SleepEx(0, 1);
+#elif defined(__SCE__)
+	/*sceKernelSleep(0);
+	sceAtomicMemoryBarrier();*/
+	scePthreadYield();
 #else
 	sched_yield();
 #endif
