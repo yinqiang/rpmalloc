@@ -195,6 +195,7 @@ lib/**
 bin/**
 dist/**
 libs/**
+build/**
 
 #Log files
 *.log
